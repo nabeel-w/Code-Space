@@ -8,7 +8,7 @@
   "author": "Nabeel Wasif",
   "packageManager": "pnpm@12.23.0",
   "engines": {
-    "node": ">=22.19.0"
+    "node": "26.x"
   },
   "scripts": {
     "dev": "next dev",
@@ -21,10 +21,13 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "sandbox:snapshot": "node scripts/build-snapshot.mjs",
+    "test:sandbox": "vitest run --config vitest.sandbox.config.ts"
   },
   "dependencies": {
     "@vercel/functions": "^4.0.8",
+    "@vercel/sandbox": "5.4.1",
     "better-auth": "^1.7.32",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
@@ -43,7 +46,7 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^24.19.5",
+    "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",

@@ -12,12 +12,13 @@ Write code in the browser and run it in an isolated microVM.
 | Framework | Next.js (App Router), strict TypeScript |
 | UI        | Tailwind CSS, shadcn/ui                 |
 | Database  | Postgres on Neon, Drizzle ORM           |
+| Sandboxes | Vercel Sandbox (Firecracker microVMs)   |
 | Auth      | Better Auth, email and password         |
 | Tooling   | pnpm, ESLint, Prettier, Vitest          |
 
 ## Getting started
 
-You need Node.js 22.19 or newer, [pnpm](https://pnpm.io) and a Postgres database. A free [Neon](https://neon.tech) project works.
+You need Node.js 26, [pnpm](https://pnpm.io) and a Postgres database. A free [Neon](https://neon.tech) project works.
 
 ```bash
 git clone https://github.com/nabeel-w/Code-Space.git
@@ -30,32 +31,56 @@ pnpm dev
 
 Open http://localhost:3000.
 
+### Sandboxes
+
+Running code needs a [Vercel](https://vercel.com) account. The free Hobby plan includes sandboxes.
+
+```bash
+pnpm dlx vercel link        # connect the folder to a Vercel project
+pnpm dlx vercel env pull    # adds a sandbox token to .env.local, valid for 12 hours
+pnpm sandbox:snapshot       # installs the compilers once and prints a snapshot ID
+```
+
+Put the printed `SANDBOX_SNAPSHOT_ID` in `.env.local`.
+
+## How code runs
+
+1. The app checks the request and starts a new microVM from the snapshot, with all outbound network access off.
+2. A small driver, running as root inside the microVM, starts the program as an unprivileged user with a limited environment.
+3. The driver stops the program at 10 seconds or 64 KB of output, and returns one JSON result.
+4. The microVM is destroyed. Nothing is reused between runs.
+
+The microVM is the security boundary. The app's own secrets are never sent to it.
+
 ## Scripts
 
-| Command            | What it does                                 |
-| ------------------ | -------------------------------------------- |
-| `pnpm dev`         | Start the dev server                         |
-| `pnpm build`       | Build for production                         |
-| `pnpm start`       | Serve the production build                   |
-| `pnpm lint`        | Run ESLint                                   |
-| `pnpm typecheck`   | Check types                                  |
-| `pnpm test`        | Run unit tests                               |
-| `pnpm format`      | Format with Prettier                         |
-| `pnpm db:generate` | Create a migration after changing the schema |
-| `pnpm db:migrate`  | Apply migrations                             |
+| Command                 | What it does                                                |
+| ----------------------- | ----------------------------------------------------------- |
+| `pnpm dev`              | Start the dev server                                        |
+| `pnpm build`            | Build for production                                        |
+| `pnpm start`            | Serve the production build                                  |
+| `pnpm lint`             | Run ESLint                                                  |
+| `pnpm typecheck`        | Check types                                                 |
+| `pnpm test`             | Run unit tests                                              |
+| `pnpm format`           | Format with Prettier                                        |
+| `pnpm test:sandbox`     | Run the engine tests in real sandboxes. Uses plan allowance |
+| `pnpm sandbox:snapshot` | Build the sandbox image                                     |
+| `pnpm db:generate`      | Create a migration after changing the schema                |
+| `pnpm db:migrate`       | Apply migrations                                            |
 
 ## API
 
 All routes use the session cookie set at sign-in. Errors are returned as `{ "error": "message" }`.
 
-| Route                      | What it does                         |
-| -------------------------- | ------------------------------------ |
-| `POST /api/auth/*`         | Sign up, sign in and sign out        |
-| `GET /api/snippets`        | List your snippets, without the code |
-| `POST /api/snippets`       | Save a snippet                       |
-| `GET /api/snippets/:id`    | Read one of your snippets            |
-| `PATCH /api/snippets/:id`  | Change its title, language or code   |
-| `DELETE /api/snippets/:id` | Delete it                            |
+| Route                      | What it does                                                        |
+| -------------------------- | ------------------------------------------------------------------- |
+| `POST /api/auth/*`         | Sign up, sign in and sign out                                       |
+| `POST /api/run`            | Run code. Body: `language`, `code`, and optional `stdin` and `args` |
+| `GET /api/snippets`        | List your snippets, without the code                                |
+| `POST /api/snippets`       | Save a snippet                                                      |
+| `GET /api/snippets/:id`    | Read one of your snippets                                           |
+| `PATCH /api/snippets/:id`  | Change its title, language or code                                  |
+| `DELETE /api/snippets/:id` | Delete it                                                           |
 
 ## Contributing
 
