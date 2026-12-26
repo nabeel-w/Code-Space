@@ -1,6 +1,6 @@
 {
   "name": "code-space",
-  "version": "2.0.0-alpha.0",
+  "version": "2.0.0",
   "description": "Write code in the browser and run it in an isolated microVM.",
   "private": true,
   "type": "module",
