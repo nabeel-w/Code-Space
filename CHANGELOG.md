@@ -4,6 +4,10 @@ Notable changes to this project are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-27
+
+A full rebuild. The original Express and React app is in the git history up to commit `3ae4dfa`.
+
 ### Added
 
 - Next.js App Router application in strict TypeScript, managed with pnpm (#1)
@@ -45,6 +49,7 @@ Notable changes to this project are recorded here. The format follows [Keep a Ch
 - Expired sessions, and records of runs older than a year, are deleted (#28)
 - Docker image that runs as an unprivileged user, and `docker compose up` to start the app with its own Postgres (#7)
 - `GET /api/health`, which reports whether the app can reach its database (#7)
+- Merging a new version creates its tag and GitHub release, with the notes from this file (#11)
 
 ### Changed
 

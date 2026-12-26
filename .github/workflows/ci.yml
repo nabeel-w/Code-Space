@@ -81,3 +81,10 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: git diff --name-only "$BASE_SHA...$HEAD_SHA" | node scripts/changelog.mjs check
+      - name: Require release notes for a new version
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          old=$(git show "$BASE_SHA:package.json" | jq --raw-output .version)
+          new=$(jq --raw-output .version package.json)
+          [ "$old" = "$new" ] || node scripts/changelog.mjs notes "$new"

@@ -15,7 +15,7 @@ Write code in your browser. It runs in a sealed microVM that is deleted afterwar
 </div>
 
 > [!IMPORTANT]
-> Version 2 is a full rebuild and is in progress. Follow it in the [v2.0.0 milestone](https://github.com/nabeel-w/Code-Space/milestone/1). The original Express and React app is in the git history up to commit `3ae4dfa`.
+> **Try it at [code-space-inky.vercel.app](https://code-space-inky.vercel.app).** Version 2 is a full rebuild. The original Express and React app is in the git history up to commit `3ae4dfa`.
 
 ## What it does
 
@@ -223,6 +223,12 @@ Set `SUPPORT_EMAIL` as well. The privacy and support pages show it, and it is re
 
 Google never signs anyone in to an existing password account by itself, because the email of such an account is not verified. Its owner can connect Google in the settings.
 
+### Vercel
+
+Connect the repository to a Vercel project, and add the values from `.env.example` to it. Leave out `VERCEL_OIDC_TOKEN`: Vercel provides that itself. Every merge to `main` is then deployed.
+
+Run `pnpm db:migrate` yourself before you merge a new migration. Deployments do not do it.
+
 ### Docker
 
 With Docker, one command starts the app and its own Postgres, and applies the migrations:
@@ -305,3 +311,7 @@ All routes except `/api/health` use the session cookie set at sign-in. Errors ar
 2. Add a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md). CI checks for this when app code changes.
 3. Run `pnpm format && pnpm lint && pnpm typecheck && pnpm test`.
 4. Open a pull request that links its issue.
+
+### Releases
+
+In a pull request, change `version` in `package.json`, and move the **Unreleased** entries in the changelog under a heading like `## [2.1.0] - 2027-01-31`. CI fails if that section is missing or empty. Merging creates the tag and the GitHub release.
