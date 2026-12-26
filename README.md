@@ -80,6 +80,20 @@ A preview runs a real dev server in its own microVM, and the page shows it in an
 
 The templates are in `src/lib/templates.ts`, and the projects around them are in `sandbox/`. After changing a project, run `pnpm sandbox:snapshot preview`.
 
+### Terminal
+
+The terminal is a real shell with every toolchain installed, in its own microVM. The browser connects to it directly over a WebSocket.
+
+- Connecting needs a signed token that works once, within a minute, and only from the app's own origin.
+- The shell runs as an unprivileged user, with no outbound network and none of the app's secrets.
+- The connection can drop while the sandbox keeps running. The shell carries on, and a client can reconnect with a new token.
+- Output is limited to 512 KB a second and 20 MB in total.
+- It ends 3 minutes after its page closes, or after 20 minutes. Each user can have one.
+
+### CPU limits
+
+A small guard runs as root in every preview and terminal. It stops everything the user runs after 180 CPU-seconds in a preview or 120 in a terminal, so an endless loop cannot use up the site's allowance.
+
 ### Threat engine
 
 `src/server/threats` checks code before it runs, looking for fork bombs, crypto miners, reverse shells, credential theft, destructive commands and sandbox escapes. It also looks inside base64, hex, reversed and joined strings.
@@ -92,26 +106,26 @@ Each rule has a score, and scores add up:
 | 30 to 99    | flag    | Runs, and the findings are recorded |
 | 100 or more | block   | Does not run                        |
 
-Matches in comments or program input can flag a run but not block it. Static checks can be evaded, so this is an early warning, not the security boundary.
+Commands typed into a terminal are not checked. Matches in comments or program input can flag a run but not block it. Static checks can be evaded, so this is an early warning, not the security boundary.
 
 ## Private data
 
 Saved code and environment variables are encrypted with AES-256-GCM before they reach the database. Each value is tied to its owner and record, so it cannot be read from another user's row. Snippet titles and variable names are not encrypted.
 
 - The keys are in `ENCRYPTION_KEYS`, never in the database. **Back them up: without the key, saved code cannot be read.**
-- Variable values are never sent back to the browser. They are passed to the user's own runs and previews, so that user's code can print them.
+- Variable values are never sent back to the browser. They are passed to the user's own runs, previews and terminals, so that user's code can print them.
 - The server decrypts code to run it, so this protects against a leaked database, not against someone who controls the app.
 - To rotate the key, put a new entry first in `ENCRYPTION_KEYS`, run `pnpm db:reencrypt`, then remove the old entry.
 
 ## Usage limits
 
-| Limit   | Default                    | Applies to                                           |
-| ------- | -------------------------- | ---------------------------------------------------- |
-| Credits | 50 a day                   | Each user. A run costs 1 and a live preview costs 10 |
-| Rate    | 6 runs a minute            | Each user, including blocked runs                    |
-| Budget  | The Vercel Hobby allowance | The whole site, over 30 days                         |
+| Limit   | Default                    | Applies to                                                   |
+| ------- | -------------------------- | ------------------------------------------------------------ |
+| Credits | 50 a day                   | Each user. A run costs 1, a terminal 5 and a live preview 10 |
+| Rate    | 6 runs a minute            | Each user, including blocked runs                            |
+| Budget  | The Vercel Hobby allowance | The whole site, over 30 days                                 |
 
-Previews stop at 80% of the budget and all runs stop at 95%, so one busy user cannot take the site down for everyone. The budget counts the CPU and time that Vercel reports for each sandbox. It does not see sandboxes started outside the app, such as `pnpm test:sandbox`.
+Previews and terminals stop at 80% of the budget and all runs stop at 95%, so one busy user cannot take the site down for everyone. The budget counts the CPU and time that Vercel reports for each sandbox. It does not see sandboxes started outside the app, such as `pnpm test:sandbox`.
 
 Credits reset at midnight UTC. All limits can be changed with environment variables; see `.env.example`.
 
@@ -136,23 +150,25 @@ Credits reset at midnight UTC. All limits can be changed with environment variab
 
 All routes use the session cookie set at sign-in. Errors are returned as `{ "error": "message" }`.
 
-| Route                              | What it does                                                          |
-| ---------------------------------- | --------------------------------------------------------------------- |
-| `POST /api/auth/*`                 | Sign up, sign in and sign out                                         |
-| `POST /api/run`                    | Run code. Body: `language`, `code`, and optional `stdin` and `args`   |
-| `POST /api/previews`               | Start a preview. Body: `template` and `files`, a map of paths to code |
-| `PATCH /api/previews/:id`          | Update files in a running preview                                     |
-| `POST /api/previews/:id/heartbeat` | Keep it running. Send one a minute                                    |
-| `DELETE /api/previews/:id`         | Stop it                                                               |
-| `GET /api/usage`                   | Your credits, totals and recent runs                                  |
-| `GET /api/variables`               | List your variables' names                                            |
-| `PUT /api/variables/:name`         | Add or replace a variable. Body: `value`                              |
-| `DELETE /api/variables/:name`      | Delete it                                                             |
-| `GET /api/snippets`                | List your snippets, without the code                                  |
-| `POST /api/snippets`               | Save a snippet. Body: `title`, `language` (or template) and `files`   |
-| `GET /api/snippets/:id`            | Read one of your snippets                                             |
-| `PATCH /api/snippets/:id`          | Change its title or files                                             |
-| `DELETE /api/snippets/:id`         | Delete it                                                             |
+| Route                               | What it does                                                          |
+| ----------------------------------- | --------------------------------------------------------------------- |
+| `POST /api/auth/*`                  | Sign up, sign in and sign out                                         |
+| `POST /api/run`                     | Run code. Body: `language`, `code`, and optional `stdin` and `args`   |
+| `POST /api/previews`                | Start a preview. Body: `template` and `files`, a map of paths to code |
+| `POST /api/terminals`               | Start a terminal. Returns the WebSocket `url` and a `token`           |
+| `POST /api/sandboxes/:id/heartbeat` | Keep a preview or terminal running. Send one a minute                 |
+| `POST /api/sandboxes/:id/token`     | A new token, for reconnecting to a terminal                           |
+| `PATCH /api/sandboxes/:id`          | Update files in a running preview                                     |
+| `DELETE /api/sandboxes/:id`         | Stop a preview or terminal                                            |
+| `GET /api/usage`                    | Your credits, totals and recent runs                                  |
+| `GET /api/variables`                | List your variables' names                                            |
+| `PUT /api/variables/:name`          | Add or replace a variable. Body: `value`                              |
+| `DELETE /api/variables/:name`       | Delete it                                                             |
+| `GET /api/snippets`                 | List your snippets, without the code                                  |
+| `POST /api/snippets`                | Save a snippet. Body: `title`, `language` (or template) and `files`   |
+| `GET /api/snippets/:id`             | Read one of your snippets                                             |
+| `PATCH /api/snippets/:id`           | Change its title or files                                             |
+| `DELETE /api/snippets/:id`          | Delete it                                                             |
 
 ## Contributing
 

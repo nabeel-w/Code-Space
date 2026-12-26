@@ -3,10 +3,18 @@ import type { Database } from "@/db";
 import { run, type RunKind } from "@/db/schema";
 import type { Env } from "@/env";
 
-export const CREDIT_COST: Record<RunKind, number> = { snippet: 1, preview: 10 };
+export const CREDIT_COST: Record<RunKind, number> = {
+  snippet: 1,
+  terminal: 5,
+  preview: 10,
+};
 
-/** Share of the monthly budget at which each kind stops, so snippets outlast previews. */
-export const BUDGET_CUTOFF: Record<RunKind, number> = { preview: 0.8, snippet: 0.95 };
+/** Share of the monthly budget at which each kind stops, so snippets outlast live sandboxes. */
+export const BUDGET_CUTOFF: Record<RunKind, number> = {
+  preview: 0.8,
+  terminal: 0.8,
+  snippet: 0.95,
+};
 
 const GB_PER_VCPU = 2;
 const MINUTE = 60_000;

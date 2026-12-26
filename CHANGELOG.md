@@ -25,6 +25,8 @@ Notable changes to this project are recorded here. The format follows [Keep a Ch
 - Saved code and environment variables are encrypted before they reach the database, with support for changing the key (#24)
 - Environment variables for your own runs and previews. Values cannot be read back after saving (#24)
 - Snippets can hold frontend projects with several files (#24)
+- Interactive terminal in a restricted microVM, with all toolchains and your variables (#23)
+- A CPU limit for each preview and terminal, so an endless loop cannot use up the site's allowance (#23)
 - Standard input and program arguments (#9)
 
 ### Changed

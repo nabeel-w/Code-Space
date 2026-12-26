@@ -6,7 +6,7 @@ import { getLanguage, LANGUAGE_IDS, type LanguageId } from "@/lib/languages";
 import { TEMPLATE_IDS, type TemplateId } from "@/lib/templates";
 import { snippetContext } from "./crypto/vault";
 import { LIMITS } from "./engine/limits";
-import { isEditablePath, previewFiles } from "./previews/files";
+import { isEditablePath, previewFiles } from "./live/files";
 import type { Store } from "./store";
 
 export const MAX_SNIPPETS = 200;

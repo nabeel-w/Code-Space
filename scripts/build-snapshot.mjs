@@ -30,11 +30,16 @@ const PACKAGES = [
   "rustc",
   "ruby",
   "default-jdk-headless",
+  "make",
 ];
 
 const runImage = {
   variable: "SANDBOX_SNAPSHOT_ID",
-  files: [],
+  dir: "/opt/terminal",
+  files: ["package.json", "server.mjs", "bashrc"].map((name) => [
+    name,
+    readFileSync(`sandbox/terminal/${name}`, "utf8"),
+  ]),
   steps: [
     ["Updating package lists", "apt-get update"],
     [
@@ -53,6 +58,12 @@ const runImage = {
       "Warming the Go build cache",
       "export GOCACHE=/opt/go-cache && go build std && chown -R runner:runner $GOCACHE && " +
         'echo "GOCACHE=$GOCACHE" >> "$(go env GOROOT)/go.env"',
+    ],
+    [
+      "Installing the terminal server",
+      "npm install --prefix /opt/terminal --no-fund --no-audit && " +
+        "cd /opt/terminal && node -e 'require(\"node-pty\")' && " +
+        "install -d -o runner -g runner -m 700 /work",
     ],
     ["Cleaning up", "apt-get clean && rm -rf /var/lib/apt/lists/*"],
   ],
@@ -75,8 +86,9 @@ const byProject = Object.values(
 
 const previewImage = {
   variable: "SANDBOX_PREVIEW_SNAPSHOT_ID",
+  dir: "/srv",
   files: [
-    ...globSync("sandbox/*/**/*", { withFileTypes: true })
+    ...globSync("sandbox/{web,next}/**/*", { withFileTypes: true })
       .filter((entry) => entry.isFile())
       .map((entry) => `${entry.parentPath}/${entry.name}`)
       .map((path) => [path.replace(/^.*?sandbox\//, ""), readFileSync(path, "utf8")]),
@@ -106,7 +118,7 @@ const previewImage = {
   ],
 };
 
-async function build({ variable, files, steps }) {
+async function build({ variable, dir, files, steps }) {
   const sandbox = await Sandbox.create({
     image: "vercel/sandbox/node:26",
     region,
@@ -119,10 +131,8 @@ async function build({ variable, files, steps }) {
     sandbox.runCommand({ cmd: "bash", args: ["-euo", "pipefail", "-c", script], sudo: true });
 
   try {
-    if (files.length) {
-      await run("chown ubuntu:ubuntu /srv");
-      await sandbox.writeFiles(files.map(([path, content]) => ({ path: `/srv/${path}`, content })));
-    }
+    await run(`install -d -o ubuntu -g ubuntu ${dir}`);
+    await sandbox.writeFiles(files.map(([path, content]) => ({ path: `${dir}/${path}`, content })));
     for (const [label, script] of steps) {
       console.error(`${label}…`);
       const result = await run(script);
