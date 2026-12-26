@@ -1,5 +1,7 @@
 # Code-Space
 
+[![CI](https://github.com/nabeel-w/Code-Space/actions/workflows/ci.yml/badge.svg)](https://github.com/nabeel-w/Code-Space/actions/workflows/ci.yml)
+
 Write code in the browser and run it in an isolated microVM.
 
 > [!IMPORTANT]
@@ -41,4 +43,9 @@ Open http://localhost:3000.
 
 ## Contributing
 
-`main` is protected. Open a pull request, and add a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md).
+`main` is protected: every change goes through a reviewed pull request, and CI must pass.
+
+1. Create a branch and make your change.
+2. Add a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md). CI checks for this when app code changes.
+3. Run `pnpm format && pnpm lint && pnpm typecheck && pnpm test`.
+4. Open a pull request that links its issue.
