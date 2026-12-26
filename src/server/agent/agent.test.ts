@@ -138,6 +138,18 @@ describe("a use of the agent", () => {
     expect(runs).toEqual([expect.objectContaining({ userId: "ada", credits: 1 })]);
   });
 
+  it("keeps the code it tested when its last answer has no files", async () => {
+    ask.mockResolvedValueOnce({ reply: reply("print(2)", true), tokens: 1000 });
+    ask.mockResolvedValueOnce({ reply: reply(null), tokens: 2000 });
+    expect((await use()).at(-1)).toMatchObject({ type: "done", files: { "main.py": "print(2)" } });
+  });
+
+  it("can take a change back by sending the original file", async () => {
+    ask.mockResolvedValueOnce({ reply: reply("print(2)", true), tokens: 1000 });
+    ask.mockResolvedValueOnce({ reply: reply("print(1)"), tokens: 2000 });
+    expect((await use()).at(-1)).toMatchObject({ type: "done", files: {} });
+  });
+
   it("does not run code that the security check blocks", async () => {
     ask
       .mockResolvedValueOnce({ reply: reply('open("/etc/shadow")', true), tokens: 1000 })

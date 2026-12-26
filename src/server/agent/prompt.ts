@@ -73,7 +73,7 @@ export function testPrompt(test: TestResult, last: boolean): string {
   const next = last
     ? 'This is your last answer, so "test" must be null.'
     : "Correct your answer if needed.";
-  return `The result of your test, as JSON:\n${JSON.stringify(result)}\n\n${next} Repeat every file that you want to change.`;
+  return `The result of your test, as JSON:\n${JSON.stringify(result)}\n\n${next} Your changes so far are kept, so only send files that you want to change again. The user only sees your last message, so describe the whole change in it.`;
 }
 
 export const invalidPrompt = (problem: string) =>

@@ -134,6 +134,9 @@ async function converse(
   const { request } = job;
   const deadline = Date.now() + AGENT_LIMITS.totalMs;
   let prompt = firstPrompt(request);
+  // Kept from one answer to the next. After a test that went well, the model often has
+  // nothing to add, and then the version that it tested is its answer.
+  let changes: ProjectFiles = {};
 
   for (let turn = 1; ; turn++) {
     let reply: AgentReply;
@@ -151,8 +154,11 @@ async function converse(
       spent.tokens >= AGENT_LIMITS.tokens ||
       Date.now() >= deadline;
 
-    const changes = Object.fromEntries(reply.files.map(({ path, code }) => [path, code]));
-    const files = withChanges(request, changes);
+    const next = {
+      ...changes,
+      ...Object.fromEntries(reply.files.map(({ path, code }) => [path, code])),
+    };
+    const files = withChanges(request, next);
     if (typeof files === "string") {
       if (last) throw new AgentError("failed", `The model's files cannot be used: ${files}`);
       prompt = invalidPrompt(files);
@@ -161,10 +167,11 @@ async function converse(
         type: "done",
         message: reply.message,
         files: Object.fromEntries(
-          Object.entries(changes).filter(([path, code]) => request.files[path] !== code),
+          Object.entries(next).filter(([path, code]) => request.files[path] !== code),
         ),
       };
     } else {
+      changes = next;
       emit({ type: "running" });
       const result = await test(dependencies, job, files, reply.test);
       emit({
