@@ -77,6 +77,18 @@ Each rule has a score, and scores add up:
 
 Matches in comments or program input can flag a run but not block it. Static checks can be evaded, so this is an early warning, not the security boundary.
 
+## Usage limits
+
+| Limit   | Default                    | Applies to                                           |
+| ------- | -------------------------- | ---------------------------------------------------- |
+| Credits | 50 a day                   | Each user. A run costs 1 and a live preview costs 10 |
+| Rate    | 6 runs a minute            | Each user, including blocked runs                    |
+| Budget  | The Vercel Hobby allowance | The whole site, over 30 days                         |
+
+Previews stop at 80% of the budget and all runs stop at 95%, so one busy user cannot take the site down for everyone. The budget counts the CPU and time that Vercel reports for each sandbox. It does not see sandboxes started outside the app, such as `pnpm test:sandbox`.
+
+Credits reset at midnight UTC. All limits can be changed with environment variables; see `.env.example`.
+
 ## Scripts
 
 | Command                 | What it does                                                |
@@ -101,6 +113,7 @@ All routes use the session cookie set at sign-in. Errors are returned as `{ "err
 | -------------------------- | ------------------------------------------------------------------- |
 | `POST /api/auth/*`         | Sign up, sign in and sign out                                       |
 | `POST /api/run`            | Run code. Body: `language`, `code`, and optional `stdin` and `args` |
+| `GET /api/usage`           | Your credits, totals and recent runs                                |
 | `GET /api/snippets`        | List your snippets, without the code                                |
 | `POST /api/snippets`       | Save a snippet                                                      |
 | `GET /api/snippets/:id`    | Read one of your snippets                                           |

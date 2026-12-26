@@ -41,7 +41,7 @@ export const vercelSandbox: Executor = {
     const dispose = async () => {
       const { activeCpuDurationMs, networkTransfer } = await sandbox.stop();
       return {
-        cpuMs: activeCpuDurationMs ?? 0,
+        cpuMs: Math.round(activeCpuDurationMs ?? 0),
         networkBytes: (networkTransfer?.ingress ?? 0) + (networkTransfer?.egress ?? 0),
         sandboxMs: Date.now() - started,
       };
