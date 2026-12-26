@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { appUrl, parseEnv } from "./env";
 
 const valid = {
@@ -17,6 +17,28 @@ describe("parseEnv", () => {
     expect(run).toThrow(/DATABASE_URL/);
     expect(run).toThrow(/BETTER_AUTH_SECRET/);
   });
+});
+
+describe("Google sign-in", () => {
+  const GOOGLE_CLIENT_ID = "id";
+  const GOOGLE_CLIENT_SECRET = "secret";
+
+  it("is on with both settings", () => {
+    const google = { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET };
+    expect(parseEnv({ ...valid, ...google })).toMatchObject(google);
+  });
+
+  it.each([{ GOOGLE_CLIENT_ID }, { GOOGLE_CLIENT_SECRET }])(
+    "is off, and says why, with only %j",
+    (google) => {
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      const env = parseEnv({ ...valid, ...google });
+      expect(env.GOOGLE_CLIENT_ID).toBeUndefined();
+      expect(env.GOOGLE_CLIENT_SECRET).toBeUndefined();
+      expect(log).toHaveBeenCalledOnce();
+      log.mockRestore();
+    },
+  );
 });
 
 describe("appUrl", () => {

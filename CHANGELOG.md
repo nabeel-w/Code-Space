@@ -38,7 +38,7 @@ Notable changes to this project are recorded here. The format follows [Keep a Ch
 - A page for every language and framework, with an example that can be opened in the workspace (#6)
 - Search and sharing data for the public pages: descriptions, structured data, sitemap, social cards, and `llms.txt` for AI assistants (#6)
 - README with artwork, screenshots and diagrams (#6)
-- Sign in with Google, when it is set up. It never joins an existing password account by itself (#28)
+- Sign in with Google, when it is set up. An incomplete setup only hides the button. It never joins an existing password account by itself (#28)
 - Profile page with a year of activity, streaks and languages. It replaces the usage page (#28)
 - Settings page to change your name and password, see and sign out your devices, connect Google, and delete your account (#28)
 - Privacy policy, terms and support pages (#28)

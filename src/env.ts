@@ -9,7 +9,7 @@ const schema = z
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
     /** Signs session cookies. */
     BETTER_AUTH_SECRET: z.string().min(32, "must be at least 32 characters"),
-    /** Turns on "Continue with Google". Set both or neither. */
+    /** Turns on "Continue with Google". Without both, it stays off. */
     GOOGLE_CLIENT_ID: z.string().optional(),
     GOOGLE_CLIENT_SECRET: z.string().optional(),
     /** Encrypts users' code and variables. See .env.example. */
@@ -34,9 +34,11 @@ const schema = z
     BUDGET_MEMORY_GB_HOURS: z.coerce.number().positive().default(420),
     BUDGET_SANDBOXES: z.coerce.number().positive().default(5000),
   })
-  .refine((env) => !env.GOOGLE_CLIENT_ID === !env.GOOGLE_CLIENT_SECRET, {
-    path: ["GOOGLE_CLIENT_SECRET"],
-    message: "set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither",
+  .transform((env) => {
+    if (!env.GOOGLE_CLIENT_ID === !env.GOOGLE_CLIENT_SECRET) return env;
+    // Optional, so a mistake here must not take the whole app down.
+    console.error("Google sign-in is off: set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.");
+    return { ...env, GOOGLE_CLIENT_ID: undefined, GOOGLE_CLIENT_SECRET: undefined };
   });
 
 export type Env = z.infer<typeof schema>;
