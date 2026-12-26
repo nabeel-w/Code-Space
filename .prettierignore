@@ -1,0 +1,6 @@
+pnpm-lock.yaml
+AGENTS.md
+.next
+.vercel
+next-env.d.ts
+src/db/migrations
