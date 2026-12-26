@@ -17,6 +17,8 @@ Notable changes to this project are recorded here. The format follows [Keep a Ch
 - Code runs in a fresh Vercel Sandbox microVM with no network, as an unprivileged user, with time, output and process limits (#9)
 - TypeScript with type checking, Go, Rust, Java, Ruby and Bash, alongside JavaScript, Python, C, C++ and PHP (#3)
 - `POST /api/run`, which reports compile errors, runtime errors, timeouts and output limits separately (#9)
+- Submissions are checked before they run. Code that looks hostile is blocked without starting a sandbox, and suspicious code is flagged (#4)
+- A record of every run: language, status, verdict and resources used, but never the code or its output (#4)
 - Standard input and program arguments (#9)
 
 ### Changed

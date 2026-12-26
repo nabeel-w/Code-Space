@@ -1,10 +1,11 @@
 import { after } from "next/server";
 import { z } from "zod";
+import { db } from "@/db";
 import { LANGUAGE_IDS } from "@/lib/languages";
 import { ApiError, readJson, withUser } from "@/server/api";
 import { LIMITS } from "@/server/engine/limits";
-import { EngineError } from "@/server/engine/types";
 import { vercelSandbox } from "@/server/engine/vercel-sandbox";
+import { runCode } from "@/server/runs";
 
 export const maxDuration = 60;
 
@@ -20,16 +21,19 @@ const runInput = z.object({
   args: z.array(z.string().max(LIMITS.argLength)).max(LIMITS.args).default([]),
 });
 
-export const POST = withUser(async (request) => {
+export const POST = withUser(async (request, user) => {
   const input = await readJson(request, runInput);
-  try {
-    const { result, dispose } = await vercelSandbox.execute(input);
-    // Answer now and shut the sandbox down afterwards.
-    after(() => dispose().catch((error) => console.error("Could not stop a sandbox", error)));
-    return Response.json(result);
-  } catch (error) {
-    if (!(error instanceof EngineError)) throw error;
-    console.error(error);
+  const outcome = await runCode({ db: db(), executor: vercelSandbox }, user.id, input);
+
+  if (outcome.kind === "blocked") {
+    throw new ApiError(422, "This code was blocked because it looks harmful.", {
+      findings: outcome.findings,
+    });
+  }
+  if (outcome.kind === "unavailable") {
     throw new ApiError(503, "The sandbox is unavailable right now. Try again in a moment.");
   }
+  // Answer now, then stop the sandbox and record what it used.
+  after(outcome.cleanUp);
+  return Response.json({ ...outcome.result, findings: outcome.findings });
 });
