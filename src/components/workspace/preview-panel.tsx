@@ -12,6 +12,7 @@ import { TimeLeft } from "./time-left";
 
 type Line = { id: number; level: "log" | "info" | "warn" | "error"; text: string };
 const MAX_LINES = 200;
+const SLOW_MS = 8_000;
 const NOISE = /^\[(?:vite|HMR|Fast Refresh)\]/;
 const COLORS = {
   log: "text-foreground",
@@ -65,6 +66,31 @@ export function PreviewPanel({
   );
 }
 
+/** Covers the empty frame. Connections to the sandboxes sometimes hang for ten seconds or more. */
+function Loading({ onReload }: { onReload: () => void }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  return (
+    <div className="absolute inset-0 overflow-auto bg-background" role="status">
+      <p className="flex items-center gap-2 p-4 font-mono text-sm text-primary">
+        <LoaderCircle className="size-4 animate-spin" aria-hidden /> Loading your project…
+      </p>
+      {slow && (
+        <div className="px-4 text-sm text-muted-foreground">
+          <p>This is taking longer than usual. The connection may be stuck.</p>
+          <Button variant="outline" size="sm" className="mt-3" onClick={onReload}>
+            <RotateCw aria-hidden /> Reload
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Running({
   info,
   onStop,
@@ -76,9 +102,16 @@ function Running({
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [reloads, setReloads] = useState(0);
+  const [loaded, setLoaded] = useState(false);
   const [lines, setLines] = useState<Line[]>([]);
   const nextId = useRef(0);
   const origin = new URL(info.url).origin;
+
+  const reload = () => {
+    setLines([]);
+    setLoaded(false);
+    setReloads((count) => count + 1);
+  };
 
   useEffect(() => {
     const listen = ({ origin: from, source, data }: MessageEvent) => {
@@ -98,15 +131,7 @@ function Running({
   return (
     <div className="flex h-full flex-col">
       <div className="flex shrink-0 items-center gap-1 border-b px-2 py-1">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Reload the preview"
-          onClick={() => {
-            setLines([]);
-            setReloads((count) => count + 1);
-          }}
-        >
+        <Button variant="ghost" size="icon-sm" aria-label="Reload the preview" onClick={reload}>
           <RotateCw aria-hidden />
         </Button>
         <span className="min-w-0 flex-1 truncate rounded bg-muted px-2 py-1 font-mono text-xs text-muted-foreground">
@@ -130,15 +155,19 @@ function Running({
             {syncError.message}
           </p>
         ))}
-      <iframe
-        ref={frame}
-        key={reloads}
-        src={info.url}
-        title="Preview of your project"
-        // Its own origin, so same-origin does not give it access to this page.
-        sandbox="allow-scripts allow-same-origin allow-forms allow-modals"
-        className="min-h-0 w-full flex-1 bg-white"
-      />
+      <div className="relative min-h-0 flex-1">
+        <iframe
+          ref={frame}
+          key={reloads}
+          src={info.url}
+          title="Preview of your project"
+          // Its own origin, so same-origin does not give it access to this page.
+          sandbox="allow-scripts allow-same-origin allow-forms allow-modals"
+          onLoad={() => setLoaded(true)}
+          className="size-full bg-white"
+        />
+        {!loaded && <Loading key={reloads} onReload={reload} />}
+      </div>
       <details className="shrink-0 border-t" open={lines.length > 0}>
         <summary className="cursor-pointer px-4 py-2 text-sm text-muted-foreground hover:text-foreground">
           Console{lines.length > 0 && ` (${lines.length})`}
