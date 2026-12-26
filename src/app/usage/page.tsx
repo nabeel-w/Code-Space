@@ -34,9 +34,11 @@ const STATUS_LABEL: Record<RecordedStatus, string> = {
   running: "Not finished",
 };
 
-// Previews are recorded under their template instead of a language.
+// Live sandboxes are recorded under their template or kind instead of a language.
 const languageLabel = (id: string) =>
-  [...LANGUAGES, ...TEMPLATES].find((entry) => entry.id === id)?.label ?? id;
+  [...LANGUAGES, ...TEMPLATES, { id: "terminal", label: "Terminal" }].find(
+    (entry) => entry.id === id,
+  )?.label ?? id;
 
 const formatMs = (ms: number | null) =>
   ms === null ? "–" : ms < 10_000 ? `${ms} ms` : `${Math.round(ms / 1000)} s`;
@@ -94,7 +96,7 @@ export default async function UsagePage() {
               />
             </div>
             <p className="text-sm text-muted-foreground">
-              A run costs 1 credit and a live preview costs 10. Resets at midnight UTC.
+              A run costs 1 credit, a terminal 5 and a live preview 10. Resets at midnight UTC.
             </p>
           </div>
           <dl className="grid grid-cols-2 content-start gap-6 sm:grid-cols-3">
@@ -179,7 +181,7 @@ export default async function UsagePage() {
                         )}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
-                        {formatMs(entry.kind === "preview" ? entry.sandboxMs : entry.durationMs)}
+                        {formatMs(entry.kind === "snippet" ? entry.durationMs : entry.sandboxMs)}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
                         {entry.createdAt.toISOString().slice(0, 16).replace("T", " ")}

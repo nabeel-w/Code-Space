@@ -1,12 +1,8 @@
-import { after } from "next/server";
 import { z } from "zod";
-import { db } from "@/db";
-import { env } from "@/env";
 import { TEMPLATE_IDS } from "@/lib/templates";
-import { ApiError, blocked, denied, readJson, withUser } from "@/server/api";
-import { isEditablePath, previewFiles } from "@/server/previews/files";
-import { settleExpired, startPreview } from "@/server/previews/previews";
-import { vercelPreviewHost as host } from "@/server/previews/vercel-host";
+import { readJson, withUser } from "@/server/api";
+import { isEditablePath, previewFiles } from "@/server/live/files";
+import { start } from "@/server/live/start";
 import { store } from "@/server/store";
 import { variablesFor } from "@/server/variables";
 
@@ -24,22 +20,12 @@ const input = z
 
 export const POST = withUser(async (request, user) => {
   const { template, files } = await readJson(request, input, 512 * 1024);
-  after(() => settleExpired({ db: db(), host }));
-  const outcome = await startPreview({ db: db(), host, quota: env() }, user.id, template, {
-    files,
-    env: await variablesFor(store(), user.id),
-  });
-
-  switch (outcome.kind) {
-    case "denied":
-      throw denied(outcome.denial);
-    case "blocked":
-      throw blocked(outcome.findings);
-    case "replaced":
-      throw new ApiError(409, "A newer preview replaced this one.");
-    case "unavailable":
-      throw new ApiError(503, "The preview could not start. Try again in a moment.");
-    case "started":
-      return Response.json({ ...outcome.preview, findings: outcome.findings }, { status: 201 });
-  }
+  const env = await variablesFor(store(), user.id);
+  const { live, findings } = await start(
+    user.id,
+    "preview",
+    () => ({ kind: "preview", template, files, env }),
+    { template, files },
+  );
+  return Response.json({ ...live, findings }, { status: 201 });
 });

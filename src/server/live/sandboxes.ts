@@ -1,28 +1,29 @@
 import { and, eq, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import type { Database } from "@/db";
-import { preview, run } from "@/db/schema";
+import { liveSandbox, run, type LiveKind } from "@/db/schema";
 import type { TemplateId } from "@/lib/templates";
 import { EngineError } from "../engine/types";
 import { reserveRun, type Denial, type QuotaConfig } from "../quota";
-import { analyzeFiles, type Finding } from "../threats/analyze";
-import type { PreviewFiles, PreviewHost } from "./host";
-import { nextExpiry, PREVIEW_LIMITS } from "./limits";
+import { analyzeFiles, type Analysis, type Finding } from "../threats/analyze";
+import type { Launch, LiveHost, ProjectFiles } from "./host";
+import { FILE_LIMITS, LIVE_LIMITS, nextExpiry } from "./limits";
 
-type Dependencies = { db: Database; host: PreviewHost };
-type Row = typeof preview.$inferSelect;
+type Dependencies = { db: Database; host: LiveHost };
+type Row = typeof liveSandbox.$inferSelect;
 
 /** Extending the sandbox is an API call, so small gains are not worth one. */
 const MIN_EXTENSION_MS = 20_000;
 
-export type LivePreview = { id: string; url: string; expiresAt: Date; endsAt: Date };
+/** What the browser needs to show the sandbox. */
+export type Live = { id: string; url: string; expiresAt: Date; endsAt: Date };
 
 export type StartOutcome =
   | { kind: "blocked"; findings: Finding[] }
   | { kind: "denied"; denial: Denial }
   | { kind: "unavailable" }
-  /** The user started another preview before this one was ready. */
+  /** The user started another one before this was ready. */
   | { kind: "replaced" }
-  | { kind: "started"; preview: LivePreview; findings: Finding[] };
+  | { kind: "started"; live: Live; findings: Finding[] };
 
 export type WriteOutcome =
   | { kind: "blocked"; findings: Finding[] }
@@ -31,20 +32,21 @@ export type WriteOutcome =
   | { kind: "unavailable" }
   | { kind: "written"; expiresAt: Date; findings: Finding[] };
 
-const sandboxName = (id: string) => `preview-${id}`;
-const endOf = (startedAt: Date) => new Date(startedAt.getTime() + PREVIEW_LIMITS.sessionMs);
+const sandboxName = (id: string) => `live-${id}`;
+const endOf = ({ kind, startedAt }: Row) =>
+  new Date(startedAt.getTime() + LIVE_LIMITS[kind].sessionMs);
 
-/** Takes responsibility for stopping a preview. Only one caller gets the row back. */
+/** Takes responsibility for stopping a sandbox. Only one caller gets the row back. */
 async function claim(db: Database, id: string, now: Date): Promise<Row | undefined> {
   const [row] = await db
-    .update(preview)
+    .update(liveSandbox)
     .set({ stoppedAt: now })
-    .where(and(eq(preview.id, id), isNull(preview.stoppedAt)))
+    .where(and(eq(liveSandbox.id, id), isNull(liveSandbox.stoppedAt)))
     .returning();
   return row;
 }
 
-/** Stops a claimed preview's sandbox and records what it used. */
+/** Stops a claimed sandbox and records what it used. */
 async function shutDown({ db, host }: Dependencies, row: Row, now: Date): Promise<void> {
   const name = sandboxName(row.id);
   let usage;
@@ -55,32 +57,41 @@ async function shutDown({ db, host }: Dependencies, row: Row, now: Date): Promis
     // Count the most it can have used, so the site budget is never underestimated.
     const end = Math.min(now.getTime(), row.expiresAt.getTime());
     const sandboxMs = Math.max(0, end - row.startedAt.getTime());
-    usage = { sandboxMs, cpuMs: sandboxMs * PREVIEW_LIMITS.vcpus, networkBytes: 0 };
+    const { vcpus, cpuSeconds } = LIVE_LIMITS[row.kind];
+    const cpuMs = Math.min(sandboxMs * vcpus, cpuSeconds * 1000);
+    usage = { sandboxMs, cpuMs, networkBytes: 0 };
   }
   await db.update(run).set(usage).where(eq(run.id, row.id));
 }
 
-/** Checks, records and starts a preview. It replaces the user's previous one. */
-export async function startPreview(
+const NOTHING_TO_CHECK: Analysis = { verdict: "allow", score: 0, findings: [] };
+
+/**
+ * Checks, records and starts a live sandbox. It replaces the user's previous one
+ * of the same kind. `prepare` gets the new id and returns what to run.
+ */
+export async function startLive<Kind extends LiveKind>(
   { db, host, quota }: Dependencies & { quota: QuotaConfig },
   userId: string,
-  template: TemplateId,
-  { files, env = {} }: { files: PreviewFiles; env?: Record<string, string> },
+  kind: Kind,
+  prepare: (id: string) => Extract<Launch, { kind: Kind }>,
+  { template, files }: { template?: TemplateId; files?: ProjectFiles } = {},
   now = new Date(),
 ): Promise<StartOutcome> {
-  const { verdict, score, findings } = analyzeFiles(files);
+  // Commands typed into a terminal cannot be checked. Its sandbox has to hold on its own.
+  const { verdict, score, findings } = files ? analyzeFiles(files) : NOTHING_TO_CHECK;
   const reserved = await reserveRun(
     db,
     quota,
     userId,
     {
-      kind: "preview",
-      language: template,
+      kind,
+      language: template ?? kind,
       status: verdict === "block" ? "blocked" : "running",
       verdict,
       threatScore: score,
       findings,
-      vcpus: PREVIEW_LIMITS.vcpus,
+      vcpus: LIVE_LIMITS[kind].vcpus,
     },
     now,
   );
@@ -91,17 +102,23 @@ export async function startPreview(
   const previous = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId}, 0))`);
     const rows = await tx
-      .update(preview)
+      .update(liveSandbox)
       .set({ stoppedAt: now })
-      .where(and(eq(preview.userId, userId), isNull(preview.stoppedAt)))
+      .where(
+        and(
+          eq(liveSandbox.userId, userId),
+          eq(liveSandbox.kind, kind),
+          isNull(liveSandbox.stoppedAt),
+        ),
+      )
       .returning();
-    const expiresAt = nextExpiry(now, now);
-    await tx.insert(preview).values({ id, userId, template, startedAt: now, expiresAt });
+    const expiresAt = nextExpiry(kind, now, now);
+    await tx.insert(liveSandbox).values({ id, userId, kind, template, startedAt: now, expiresAt });
     return rows;
   });
 
   const [started] = await Promise.allSettled([
-    host.start(sandboxName(id), template, files, env, PREVIEW_LIMITS.idleMs),
+    host.start(sandboxName(id), prepare(id), LIVE_LIMITS[kind].idleMs),
     // One that is still starting has no sandbox to stop yet. It cleans up after itself below.
     ...previous.filter((row) => row.url).map((row) => shutDown({ db, host }, row, now)),
   ]);
@@ -117,18 +134,18 @@ export async function startPreview(
 
   await db.update(run).set({ status: "success" }).where(eq(run.id, id));
   const [row] = await db
-    .update(preview)
+    .update(liveSandbox)
     .set({ url: started.value })
-    .where(and(eq(preview.id, id), isNull(preview.stoppedAt)))
+    .where(and(eq(liveSandbox.id, id), isNull(liveSandbox.stoppedAt)))
     .returning();
   if (!row) {
-    const [replaced] = await db.select().from(preview).where(eq(preview.id, id));
+    const [replaced] = await db.select().from(liveSandbox).where(eq(liveSandbox.id, id));
     if (replaced) await shutDown({ db, host }, replaced, new Date());
     return { kind: "replaced" };
   }
   return {
     kind: "started",
-    preview: { id, url: started.value, expiresAt: row.expiresAt, endsAt: endOf(row.startedAt) },
+    live: { id, url: started.value, expiresAt: row.expiresAt, endsAt: endOf(row) },
     findings,
   };
 }
@@ -136,35 +153,35 @@ export async function startPreview(
 const findLive = async (db: Database, userId: string, id: string, now: Date) => {
   const [row] = await db
     .select()
-    .from(preview)
+    .from(liveSandbox)
     .where(
       and(
-        eq(preview.id, id),
-        eq(preview.userId, userId),
-        isNull(preview.stoppedAt),
-        isNotNull(preview.url),
+        eq(liveSandbox.id, id),
+        eq(liveSandbox.userId, userId),
+        isNull(liveSandbox.stoppedAt),
+        isNotNull(liveSandbox.url),
       ),
     );
   return row && row.expiresAt > now ? row : undefined;
 };
 
 async function extend({ db, host }: Dependencies, row: Row, now: Date): Promise<Date> {
-  const expiresAt = nextExpiry(row.startedAt, now);
+  const expiresAt = nextExpiry(row.kind, row.startedAt, now);
   const byMs = expiresAt.getTime() - row.expiresAt.getTime();
   if (byMs < MIN_EXTENSION_MS) return row.expiresAt;
 
   // Matching the old value lets only one of several parallel requests extend the sandbox.
   const updated = await db
-    .update(preview)
+    .update(liveSandbox)
     .set({ expiresAt })
-    .where(and(eq(preview.id, row.id), eq(preview.expiresAt, row.expiresAt)))
-    .returning({ id: preview.id });
+    .where(and(eq(liveSandbox.id, row.id), eq(liveSandbox.expiresAt, row.expiresAt)))
+    .returning({ id: liveSandbox.id });
   if (updated.length) await host.extend(sandboxName(row.id), byMs);
   return expiresAt;
 }
 
-/** Keeps a preview alive while its page is open. Returns null once it has ended. */
-export async function touchPreview(
+/** Keeps a sandbox alive while its page is open. Returns null once it has ended. */
+export async function touchLive(
   dependencies: Dependencies,
   userId: string,
   id: string,
@@ -179,18 +196,18 @@ export async function writePreview(
   dependencies: Dependencies,
   userId: string,
   id: string,
-  files: PreviewFiles,
+  files: ProjectFiles,
   now = new Date(),
 ): Promise<WriteOutcome> {
   const { db, host } = dependencies;
   const row = await findLive(db, userId, id, now);
-  if (!row) return { kind: "gone" };
+  if (!row?.template) return { kind: "gone" };
 
   const [counted] = await db
-    .update(preview)
-    .set({ writes: sql`${preview.writes} + 1` })
-    .where(and(eq(preview.id, id), lt(preview.writes, PREVIEW_LIMITS.writes)))
-    .returning({ id: preview.id });
+    .update(liveSandbox)
+    .set({ writes: sql`${liveSandbox.writes} + 1` })
+    .where(and(eq(liveSandbox.id, id), lt(liveSandbox.writes, FILE_LIMITS.writes)))
+    .returning({ id: liveSandbox.id });
   if (!counted) return { kind: "too_many" };
 
   const { verdict, score, findings } = analyzeFiles(files);
@@ -207,12 +224,12 @@ export async function writePreview(
     await host.write(sandboxName(id), row.template, files);
     return { kind: "written", expiresAt: await extend(dependencies, row, now), findings };
   } catch (error) {
-    console.error(`Could not write to preview ${id}`, error);
+    console.error(`Could not write to ${sandboxName(id)}`, error);
     return { kind: "unavailable" };
   }
 }
 
-export async function stopPreview(
+export async function stopLive(
   dependencies: Dependencies,
   userId: string,
   id: string,
@@ -220,9 +237,9 @@ export async function stopPreview(
 ): Promise<boolean> {
   const { db } = dependencies;
   const [owned] = await db
-    .select({ url: preview.url })
-    .from(preview)
-    .where(and(eq(preview.id, id), eq(preview.userId, userId)));
+    .select({ url: liveSandbox.url })
+    .from(liveSandbox)
+    .where(and(eq(liveSandbox.id, id), eq(liveSandbox.userId, userId)));
   if (!owned) return false;
   const row = await claim(db, id, now);
   // Without a URL it is still starting, and stops itself when it sees the claim.
@@ -231,7 +248,7 @@ export async function stopPreview(
 }
 
 /**
- * Records the usage of previews that stopped by themselves. Their sandboxes are
+ * Records the usage of sandboxes that stopped by themselves. They are
  * already gone, so this only keeps the books right. Safe to call at any time.
  */
 export async function settleExpired(
@@ -243,9 +260,9 @@ export async function settleExpired(
   // A few seconds late, so that the provider has finished stopping them.
   const before = new Date(now.getTime() - 15_000);
   const expired = await db
-    .select({ id: preview.id })
-    .from(preview)
-    .where(and(isNull(preview.stoppedAt), lt(preview.expiresAt, before)))
+    .select({ id: liveSandbox.id })
+    .from(liveSandbox)
+    .where(and(isNull(liveSandbox.stoppedAt), lt(liveSandbox.expiresAt, before)))
     .limit(limit);
   const settled = await Promise.all(
     expired.map(async ({ id }) => {
@@ -255,4 +272,15 @@ export async function settleExpired(
     }),
   );
   return settled.filter(Boolean).length;
+}
+
+/** Whether a user's sandbox of this kind is still running. */
+export async function isLive(
+  db: Database,
+  userId: string,
+  id: string,
+  kind: LiveKind,
+  now = new Date(),
+): Promise<boolean> {
+  return (await findLive(db, userId, id, now))?.kind === kind;
 }

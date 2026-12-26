@@ -1,27 +1,58 @@
 import "server-only";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { Sandbox } from "@vercel/sandbox";
+import type { LiveKind } from "@/db/schema";
 import { env } from "@/env";
 import { getTemplate, type TemplateId } from "@/lib/templates";
+import { RUNNER } from "../engine/job";
 import { EngineError } from "../engine/types";
-import type { PreviewFiles, PreviewHost } from "./host";
-import { PREVIEW_LIMITS } from "./limits";
+import type { Launch, LiveHost, ProjectFiles } from "./host";
+import { LIVE_LIMITS, READY_MS } from "./limits";
 
 const PORT = 3000;
-const VARIABLES = "/srv/variables.json";
+const DIR = "/vercel/live";
+const BIN = "/usr/local/bin:/usr/bin:/bin";
 
-// Vercel keeps command arguments, so the user's variables travel in a file instead.
-const LAUNCH = `
-const { spawn } = require("node:child_process");
-const variables = JSON.parse(require("node:fs").readFileSync("${VARIABLES}", "utf8"));
-const [command, ...args] = process.argv.slice(1);
-spawn(command, args, { stdio: "inherit", env: { ...variables, ...process.env } });
-`;
+const SNAPSHOTS = {
+  preview: "SANDBOX_PREVIEW_SNAPSHOT_ID",
+  terminal: "SANDBOX_SNAPSHOT_ID",
+} as const satisfies Record<LiveKind, string>;
+
+// Listed in outputFileTracingIncludes, so it ships with the server build.
+let guard: Promise<string> | undefined;
+const loadGuard = () =>
+  (guard ??= readFile(join(process.cwd(), "src/server/live/guard.mjs"), "utf8"));
+
 const root = (template: TemplateId) => `/srv/${getTemplate(template).project}`;
-const toWrites = (template: TemplateId, files: PreviewFiles) =>
+const toWrites = (template: TemplateId, files: ProjectFiles) =>
   Object.entries(files).map(([path, content]) => ({ path: `${root(template)}/${path}`, content }));
 
+/** The server to start. The user's variables come first, so they cannot replace ours. */
+function serverFor(launch: Launch) {
+  if (launch.kind === "preview") {
+    return {
+      command: getTemplate(launch.template).command,
+      cwd: root(launch.template),
+      env: { ...launch.env, PATH: BIN, HOME: "/tmp/runner", NEXT_TELEMETRY_DISABLED: "1" },
+    };
+  }
+  return {
+    command: ["node", "/opt/terminal/server.mjs"],
+    cwd: "/work",
+    env: {
+      ...launch.env,
+      PATH: BIN,
+      HOME: "/work",
+      LANG: "C.UTF-8",
+      TERMINAL_KEY: launch.key,
+      TERMINAL_ORIGIN: launch.origin,
+    },
+  };
+}
+
 async function waitUntilReady(url: string): Promise<void> {
-  const deadline = Date.now() + PREVIEW_LIMITS.readyMs;
+  const deadline = Date.now() + READY_MS;
   while (Date.now() < deadline) {
     try {
       const response = await fetch(url, {
@@ -36,41 +67,41 @@ async function waitUntilReady(url: string): Promise<void> {
     }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  throw new EngineError("The dev server did not start in time.");
+  throw new EngineError("The server in the sandbox did not start in time.");
 }
 
-export const vercelPreviewHost: PreviewHost = {
-  async start(name, template, files, variables, timeoutMs) {
-    const { SANDBOX_PREVIEW_SNAPSHOT_ID, SANDBOX_REGION } = env();
-    if (!SANDBOX_PREVIEW_SNAPSHOT_ID) {
-      throw new EngineError("SANDBOX_PREVIEW_SNAPSHOT_ID is not set. Run `pnpm sandbox:snapshot`.");
-    }
+export const vercelLiveHost: LiveHost = {
+  async start(name, launch, timeoutMs) {
+    const variable = SNAPSHOTS[launch.kind];
+    const snapshotId = env()[variable];
+    if (!snapshotId)
+      throw new EngineError(`${variable} is not set. Run \`pnpm sandbox:snapshot\`.`);
+    const { vcpus, cpuSeconds } = LIVE_LIMITS[launch.kind];
+
     let sandbox: Sandbox | undefined;
     try {
       sandbox = await Sandbox.create({
         name,
-        source: { type: "snapshot", snapshotId: SANDBOX_PREVIEW_SNAPSHOT_ID },
-        region: SANDBOX_REGION,
-        resources: { vcpus: PREVIEW_LIMITS.vcpus },
+        source: { type: "snapshot", snapshotId },
+        region: env().SANDBOX_REGION,
+        resources: { vcpus },
         timeout: timeoutMs,
         ports: [PORT],
         networkPolicy: "deny-all",
         persistent: false,
-        tags: { app: "code-space", kind: "preview" },
+        tags: { app: "code-space", kind: launch.kind },
       });
+      // Vercel keeps command arguments, so the user's variables travel in a file instead.
+      const config = { ...serverFor(launch), user: RUNNER, cpuSeconds, port: PORT };
       await sandbox.writeFiles([
-        ...toWrites(template, files),
-        { path: VARIABLES, content: JSON.stringify(variables) },
+        ...(launch.kind === "preview" ? toWrites(launch.template, launch.files) : []),
+        { path: `${DIR}/guard.mjs`, content: await loadGuard(), mode: 0o600 },
+        { path: `${DIR}/config.json`, content: JSON.stringify(config), mode: 0o600 },
       ]);
       await sandbox.runCommand({
-        cmd: "sudo",
-        // env -i: apart from their own variables, the user's code gets only these.
-        args: [
-          ...["-u", "runner", "env", "-i"],
-          ...["PATH=/usr/local/bin:/usr/bin:/bin", "HOME=/tmp/runner", "NEXT_TELEMETRY_DISABLED=1"],
-          ...["node", "-e", LAUNCH, "--", ...getTemplate(template).command],
-        ],
-        cwd: root(template),
+        cmd: "node",
+        args: [`${DIR}/guard.mjs`, `${DIR}/config.json`],
+        sudo: true,
         detached: true,
       });
       const url = sandbox.domain(PORT);
@@ -79,7 +110,7 @@ export const vercelPreviewHost: PreviewHost = {
     } catch (cause) {
       await sandbox?.stop().catch(() => {});
       if (cause instanceof EngineError) throw cause;
-      throw new EngineError("Could not start the preview.", { cause });
+      throw new EngineError(`Could not start the ${launch.kind}.`, { cause });
     }
   },
 

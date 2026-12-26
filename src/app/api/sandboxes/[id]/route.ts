@@ -1,18 +1,18 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { preview } from "@/db/schema";
+import { liveSandbox } from "@/db/schema";
 import { ApiError, blocked, readJson, withUser } from "@/server/api";
-import { isEditablePath, previewFiles } from "@/server/previews/files";
-import { stopPreview, writePreview } from "@/server/previews/previews";
-import { vercelPreviewHost as host } from "@/server/previews/vercel-host";
+import { isEditablePath, previewFiles } from "@/server/live/files";
+import { stopLive, writePreview } from "@/server/live/sandboxes";
+import { vercelLiveHost as host } from "@/server/live/vercel-host";
 
-type Context = RouteContext<"/api/previews/[id]">;
+type Context = RouteContext<"/api/sandboxes/[id]">;
 
 const input = z.object({ files: previewFiles });
-const gone = () => new ApiError(410, "This preview has ended.", { reason: "ended" });
+const gone = () => new ApiError(410, "This sandbox has ended.", { reason: "ended" });
 
-async function previewId({ params }: Context): Promise<string> {
+async function sandboxId({ params }: Context): Promise<string> {
   const id = z.uuid().safeParse((await params).id);
   if (!id.success) throw gone();
   return id.data;
@@ -20,14 +20,15 @@ async function previewId({ params }: Context): Promise<string> {
 
 /** Updates files in a running preview. */
 export const PATCH = withUser<Context>(async (request, user, context) => {
-  const id = await previewId(context);
+  const id = await sandboxId(context);
   const { files } = await readJson(request, input, 512 * 1024);
   const [row] = await db()
-    .select({ template: preview.template })
-    .from(preview)
-    .where(and(eq(preview.id, id), eq(preview.userId, user.id)));
-  if (!row) throw gone();
-  if (!Object.keys(files).every((path) => isEditablePath(row.template, path))) {
+    .select({ template: liveSandbox.template })
+    .from(liveSandbox)
+    .where(and(eq(liveSandbox.id, id), eq(liveSandbox.userId, user.id)));
+  const template = row?.template;
+  if (!template) throw gone();
+  if (!Object.keys(files).every((path) => isEditablePath(template, path))) {
     throw new ApiError(400, "files: Unsupported file path");
   }
 
@@ -47,6 +48,6 @@ export const PATCH = withUser<Context>(async (request, user, context) => {
 });
 
 export const DELETE = withUser<Context>(async (_request, user, context) => {
-  if (!(await stopPreview({ db: db(), host }, user.id, await previewId(context)))) throw gone();
+  if (!(await stopLive({ db: db(), host }, user.id, await sandboxId(context)))) throw gone();
   return new Response(null, { status: 204 });
 });
