@@ -4,6 +4,10 @@ Notable changes to this project are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-27
+
+A coding agent in the workspace. To upgrade your own copy, run `pnpm db:migrate` before you deploy. The agent stays hidden until you [set it up](https://github.com/nabeel-w/Code-Space#coding-agent-setup).
+
 ### Added
 
 - A coding agent in the workspace. It explains, fixes and changes the open code, tests its changes in a sandbox, and shows a comparison to accept or reject (#21)
@@ -13,10 +17,6 @@ Notable changes to this project are recorded here. The format follows [Keep a Ch
 ### Changed
 
 - The privacy policy says what the agent sends to OpenAI (#21)
-
-### Fixed
-
-- The agent no longer loses the change it tested when its last answer does not repeat it (#21)
 
 ## [2.0.0] - 2026-12-27
 
