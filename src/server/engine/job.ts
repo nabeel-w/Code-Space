@@ -1,0 +1,62 @@
+import { z } from "zod";
+import { getLanguage } from "@/lib/languages";
+import { LIMITS } from "./limits";
+import { EngineError, type RunRequest, type RunResult } from "./types";
+
+/** The unprivileged account created by scripts/build-snapshot.mjs. */
+export const RUNNER = { uid: 2000, gid: 2000 };
+
+export type Job = {
+  dir: string;
+  path: string;
+  user?: { uid: number; gid: number };
+  files: Record<string, string>;
+  outputBytes: number;
+  compile?: { command: string[]; timeoutMs: number };
+  run: { command: string[]; timeoutMs: number; stdin: string };
+};
+
+export function createJob({ language, code, stdin, args }: RunRequest): Job {
+  const { file, compile, run } = getLanguage(language);
+  return {
+    dir: "/work",
+    path: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    user: RUNNER,
+    files: { [file]: code },
+    outputBytes: LIMITS.outputBytes,
+    ...(compile && { compile: { command: [...compile], timeoutMs: LIMITS.compileMs } }),
+    run: { command: [...run, ...args], timeoutMs: LIMITS.runMs, stdin },
+  };
+}
+
+const stage = z.object({
+  stdout: z.string(),
+  stderr: z.string(),
+  exitCode: z.number().nullable(),
+  signal: z.string().nullable(),
+  stoppedBy: z.enum(["timeout", "output_limit"]).nullable(),
+  durationMs: z.number(),
+});
+const driverOutput = z.object({ compile: stage.optional(), run: stage.optional() });
+
+export function readResult(output: string): RunResult {
+  let parsed: z.infer<typeof driverOutput>;
+  try {
+    parsed = driverOutput.parse(JSON.parse(output));
+  } catch (cause) {
+    throw new EngineError("The sandbox returned an unreadable result.", { cause });
+  }
+
+  const last = parsed.run ?? parsed.compile;
+  if (!last) throw new EngineError("The sandbox returned an empty result.");
+  const { stoppedBy, ...rest } = last;
+
+  let status: RunResult["status"];
+  if (stoppedBy) status = stoppedBy;
+  else if (!parsed.run) status = "compile_error";
+  else status = last.exitCode === 0 ? "success" : "runtime_error";
+
+  // Show compiler warnings even when the program went on to run.
+  const warnings = parsed.run ? (parsed.compile?.stderr ?? "") : "";
+  return { ...rest, stderr: warnings + rest.stderr, status };
+}

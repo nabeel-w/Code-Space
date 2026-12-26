@@ -7,6 +7,10 @@ const schema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   /** Signs session cookies. */
   BETTER_AUTH_SECRET: z.string().min(32, "must be at least 32 characters"),
+  /** Snapshot with the compilers installed. Created by `pnpm sandbox:snapshot`. */
+  SANDBOX_SNAPSHOT_ID: z.string().optional(),
+  /** Must be the region the snapshot was created in. */
+  SANDBOX_REGION: z.string().default("fra1"),
 });
 
 export type Env = z.infer<typeof schema>;
