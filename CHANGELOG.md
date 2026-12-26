@@ -10,7 +10,7 @@ Notable changes to this project are recorded here. The format follows [Keep a Ch
 - Tailwind CSS and shadcn/ui with a green-on-black theme (#1)
 - ESLint, Prettier and Vitest (#1)
 - Environment variables checked at startup, with a documented `.env.example` (#1)
-- CI for formatting, lint, types, tests and build, plus a check that changes are recorded here (#2)
+- CI that checks formatting, lint, types, tests and the build in parallel, plus a check that changes are recorded here (#2)
 - Pull request and issue templates, and weekly dependency updates (#2)
 
 ### Removed
