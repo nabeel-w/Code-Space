@@ -55,12 +55,27 @@ To add one:
 
 ## How code runs
 
-1. The app checks the request and starts a new microVM from the snapshot, with all outbound network access off.
-2. A small driver, running as root inside the microVM, starts the program as an unprivileged user with a limited environment.
-3. The driver stops the program at 10 seconds or 64 KB of output, and returns one JSON result.
-4. The microVM is destroyed. Nothing is reused between runs.
+1. The [threat engine](#threat-engine) looks for hostile code. If it blocks the run, no sandbox is started.
+2. The app starts a new microVM from the snapshot, with all outbound network access off.
+3. A small driver, running as root inside the microVM, starts the program as an unprivileged user with a limited environment.
+4. The driver stops the program at 10 seconds or 64 KB of output, and returns one JSON result.
+5. The microVM is destroyed. Nothing is reused between runs.
 
 The microVM is the security boundary. The app's own secrets are never sent to it.
+
+### Threat engine
+
+`src/server/threats` checks code before it runs, looking for fork bombs, crypto miners, reverse shells, credential theft, destructive commands and sandbox escapes. It also looks inside base64, hex, reversed and joined strings.
+
+Each rule has a score, and scores add up:
+
+| Score       | Verdict | Effect                              |
+| ----------- | ------- | ----------------------------------- |
+| 0 to 29     | allow   | Runs                                |
+| 30 to 99    | flag    | Runs, and the findings are recorded |
+| 100 or more | block   | Does not run                        |
+
+Matches in comments or program input can flag a run but not block it. Static checks can be evaded, so this is an early warning, not the security boundary.
 
 ## Scripts
 
