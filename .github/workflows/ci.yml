@@ -35,18 +35,34 @@ jobs:
         env:
           CHECK: ${{ matrix.check }}
 
+  docker:
+    name: docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Make throwaway secrets
+        run: |
+          echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" >> .env.local
+          echo "ENCRYPTION_KEYS=k1:$(openssl rand -base64 32)" >> .env.local
+      - run: docker compose build
+      - run: scripts/smoke-test.sh
+
   # One stable name for branch protection, whatever the matrix contains.
   verify:
     name: Verify
     if: always()
-    needs: checks
+    needs: [checks, docker]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Require every check to pass
         env:
-          RESULT: ${{ needs.checks.result }}
-        run: test "$RESULT" = success
+          CHECKS: ${{ needs.checks.result }}
+          DOCKER: ${{ needs.docker.result }}
+        run: test "$CHECKS" = success && test "$DOCKER" = success
 
   changelog:
     name: Changelog
