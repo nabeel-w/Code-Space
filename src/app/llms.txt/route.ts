@@ -20,7 +20,10 @@ export function GET() {
     "## Questions",
     ...questions,
     "## More",
-    `- [Source code](${SITE.repository})`,
+    [
+      `- [Source code](${SITE.repository})`,
+      ...["support", "privacy", "terms"].map((name) => `- [${name}](${new URL(name, appUrl())})`),
+    ].join("\n"),
   ].join("\n\n");
   return new Response(`${text}\n`, { headers: { "content-type": "text/plain; charset=utf-8" } });
 }

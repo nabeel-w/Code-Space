@@ -3,7 +3,7 @@ import type { Database } from "@/db";
 import { run, type RunKind } from "@/db/schema";
 import { createTestDatabase, createTestUser } from "@/db/testing";
 import { budgetUsed, creditsUsed, reserveRun, type QuotaConfig } from "./quota";
-import { getUsage } from "./usage";
+import { getActivity, getUsage } from "./usage";
 
 const config: QuotaConfig = {
   DAILY_CREDITS: 20,
@@ -137,5 +137,23 @@ describe("getUsage", () => {
       { language: "c", runs: 1 },
     ]);
     expect(usage.recent).toHaveLength(4);
+  });
+});
+
+describe("getActivity", () => {
+  it("covers a year of the user's own runs", async () => {
+    await reserve("ada", {}, new Date("2025-12-21T10:00:00Z")); // Before the graph starts.
+    await reserve("ada", {}, new Date("2026-02-01T10:00:00Z"));
+    await reserve("ada", { language: "c" }, new Date("2026-12-25T10:00:00Z"));
+    await reserve("ada", { language: "c" });
+    await reserve("bob");
+
+    const activity = await getActivity(db, "ada", noon);
+    expect(activity.total).toBe(3);
+    expect(activity.activeDays).toBe(3);
+    expect(activity.streaks).toEqual({ current: 2, longest: 2 });
+    expect(activity.languages[0]).toEqual({ language: "c", runs: 2 });
+    expect(activity.days.at(-1)).toEqual({ date: "2026-12-26", runs: 1 });
+    expect(activity.days.find(({ date }) => date === "2026-02-01")?.runs).toBe(1);
   });
 });

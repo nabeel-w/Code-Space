@@ -315,7 +315,7 @@ export function Workspace({ user, creditsLeft, snippets: initial, requested }: W
         {dirty && <span className="hidden text-xs text-muted-foreground md:inline">Not saved</span>}
         <span className="hidden flex-1 md:block" />
         <Link
-          href="/usage"
+          href="/profile"
           className="hidden items-center gap-1 rounded px-2 text-sm text-muted-foreground hover:text-foreground sm:flex"
           aria-label={`${credits} credits left today`}
         >

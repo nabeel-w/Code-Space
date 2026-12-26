@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import { SquareTerminal } from "lucide-react";
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { DailyChart } from "@/components/usage/daily-chart";
+import { ActivityGraph } from "@/components/account/activity-graph";
+import { DailyChart } from "@/components/account/daily-chart";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Table,
@@ -20,9 +19,9 @@ import { env } from "@/env";
 import { KindIcon } from "@/components/tech-icon";
 import { isProjectKind, labelOf } from "@/lib/project";
 import { currentUser } from "@/server/auth";
-import { getUsage, USAGE_DAYS } from "@/server/usage";
+import { getActivity, getUsage, USAGE_DAYS } from "@/server/usage";
 
-export const metadata: Metadata = { title: "Usage", robots: { index: false } };
+export const metadata: Metadata = { title: "Profile" };
 
 const STATUS_LABEL: Record<RecordedStatus, string> = {
   success: "Succeeded",
@@ -63,31 +62,66 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
   );
 }
 
-export default async function UsagePage() {
-  const user = await currentUser();
-  if (!user) redirect("/login");
+const days = (count: number) => `${count} day${count === 1 ? "" : "s"}`;
 
-  const { credits, totals, daily, languages, recent } = await getUsage(
-    db(),
-    user.id,
-    env().DAILY_CREDITS,
-  );
+export default async function ProfilePage() {
+  const user = await currentUser();
+  if (!user) redirect("/login?next=/profile");
+
+  const [{ credits, totals, daily, recent }, activity] = await Promise.all([
+    getUsage(db(), user.id, env().DAILY_CREDITS),
+    getActivity(db(), user.id),
+  ]);
   const share = credits.limit ? credits.left / credits.limit : 0;
-  const most = languages[0]?.runs ?? 1;
+  const most = activity.languages[0]?.runs ?? 1;
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-6">
-      <header className="flex items-center justify-between gap-4">
-        <h1 className="font-mono text-2xl font-bold">Usage</h1>
-        <Button asChild variant="outline">
-          <Link href="/workspace">Back to workspace</Link>
-        </Button>
+    <>
+      <header className="flex items-center gap-4">
+        <span
+          aria-hidden
+          className="flex size-14 shrink-0 items-center justify-center rounded-full border border-primary bg-accent font-mono text-xl font-bold text-primary uppercase"
+        >
+          {[...user.name][0]}
+        </span>
+        <div className="min-w-0">
+          <h1 className="truncate font-mono text-2xl font-bold">{user.name}</h1>
+          <p className="text-sm text-muted-foreground">
+            Joined in{" "}
+            {user.createdAt.toLocaleDateString("en", {
+              month: "long",
+              year: "numeric",
+              timeZone: "UTC",
+            })}
+          </p>
+        </div>
       </header>
 
       <Card>
-        <CardContent className="grid gap-8 md:grid-cols-[2fr_3fr]">
-          <div className="flex flex-col gap-3">
-            <p className="text-sm text-muted-foreground">Credits left today</p>
+        <CardContent className="flex flex-col gap-6">
+          <h2 className="font-medium">
+            {activity.total.toLocaleString("en")} run{activity.total === 1 ? "" : "s"} in the last
+            year
+          </h2>
+          <ActivityGraph days={activity.days} />
+          <dl className="grid grid-cols-2 gap-6 border-t pt-6 sm:grid-cols-4">
+            <Stat label="Current streak" value={days(activity.streaks.current)} />
+            <Stat label="Longest streak" value={days(activity.streaks.longest)} />
+            <Stat label="Active" value={days(activity.activeDays)} />
+            <Stat
+              label="Languages used"
+              value={String(
+                activity.languages.filter((entry) => isProjectKind(entry.language)).length,
+              )}
+            />
+          </dl>
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardContent className="flex flex-col gap-3">
+            <h2 className="font-medium">Credits left today</h2>
             <p className="text-5xl font-semibold">
               {credits.left}
               <span className="text-xl font-normal text-muted-foreground"> of {credits.limit}</span>
@@ -108,61 +142,58 @@ export default async function UsagePage() {
             <p className="text-sm text-muted-foreground">
               A run costs 1 credit, a terminal 5 and a live preview 10. Resets at midnight UTC.
             </p>
-          </div>
-          <dl className="grid grid-cols-2 content-start gap-6 sm:grid-cols-3">
-            <Stat
-              label="Runs"
-              value={totals.runs.toLocaleString("en")}
-              note={`Last ${USAGE_DAYS} days`}
-            />
-            <Stat
-              label="Success rate"
-              value={totals.successRate === null ? "–" : `${Math.round(totals.successRate * 100)}%`}
-              note="Without blocked runs"
-            />
-            <Stat
-              label="CPU time"
-              value={`${(totals.cpuMs / 1000).toFixed(0)} s`}
-              note="Including start-up"
-            />
-          </dl>
-        </CardContent>
-      </Card>
-
-      {recent.length === 0 ? (
-        <Card>
-          <CardContent className="py-10 text-center text-muted-foreground">
-            Nothing here yet. Run some code and your history will show up.
+            <dl className="mt-3 grid grid-cols-2 gap-6 border-t pt-6">
+              <Stat
+                label="Success rate"
+                value={
+                  totals.successRate === null ? "–" : `${Math.round(totals.successRate * 100)}%`
+                }
+                note={`Last ${USAGE_DAYS} days`}
+              />
+              <Stat
+                label="CPU time"
+                value={`${(totals.cpuMs / 1000).toFixed(0)} s`}
+                note={`Last ${USAGE_DAYS} days`}
+              />
+            </dl>
           </CardContent>
         </Card>
-      ) : (
+        <Card>
+          <CardContent>
+            <h2 className="font-medium">Languages in the last year</h2>
+            {activity.languages.length === 0 && (
+              <p className="mt-6 text-muted-foreground">
+                Run some code, and see here what you use most.
+              </p>
+            )}
+            <ul className="mt-6 flex flex-col gap-3 text-sm">
+              {activity.languages.map(({ language, runs }) => (
+                <li key={language} className="grid grid-cols-[8rem_1fr] items-center gap-3">
+                  <LanguageName id={language} />
+                  <span className="flex items-center gap-2 tabular-nums">
+                    <span
+                      className="h-3 min-w-1 rounded-r-[4px] bg-[#00a844]"
+                      style={{ width: `${(runs / most) * 65}%` }}
+                    />
+                    {runs}
+                    <span className="text-muted-foreground">
+                      {Math.round((runs / activity.total) * 100)}%
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      </div>
+
+      {recent.length > 0 && (
         <>
-          <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
-            <Card>
-              <CardContent>
-                <DailyChart daily={daily} />
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent>
-                <h2 className="font-medium">Runs by language</h2>
-                <ul className="mt-6 flex flex-col gap-3 text-sm">
-                  {languages.map(({ language, runs }) => (
-                    <li key={language} className="grid grid-cols-[8rem_1fr] items-center gap-3">
-                      <LanguageName id={language} />
-                      <span className="flex items-center gap-2">
-                        <span
-                          className="h-3 min-w-1 rounded-r-[4px] bg-[#00a844]"
-                          style={{ width: `${(runs / most) * 85}%` }}
-                        />
-                        <span className="tabular-nums">{runs}</span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
-          </div>
+          <Card>
+            <CardContent>
+              <DailyChart daily={daily} />
+            </CardContent>
+          </Card>
 
           <Card>
             <CardContent>
@@ -204,6 +235,6 @@ export default async function UsagePage() {
           </Card>
         </>
       )}
-    </main>
+    </>
   );
 }

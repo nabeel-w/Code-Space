@@ -25,11 +25,15 @@ Write code in your browser. It runs in a sealed microVM that is deleted afterwar
 - **A real Linux terminal** with every compiler, in its own microVM. If the connection drops, you get your shell back.
 - **A threat engine** that reads code before it runs, and refuses the nasty kind.
 - **Encrypted storage** for saved code and environment variables.
-- **Fair limits**, with a daily allowance for each user and a usage page.
+- **A profile** with a year of activity, streaks, languages and your daily allowance, and settings for your devices, password and account.
 
 It also works on a phone:
 
 <img src="docs/phone.webp" alt="The editor and a live preview on a phone" width="560">
+
+And it keeps count:
+
+<img src="docs/profile.webp" alt="A profile page with a graph of runs per day over a year, streaks, and languages" width="700">
 
 ## How a run works
 
@@ -150,6 +154,13 @@ Saved code and environment variables are encrypted with AES-256-GCM before they 
 - The server decrypts code to run it, so this protects against a leaked database, not against someone who controls the app.
 - To rotate the key, put a new entry first in `ENCRYPTION_KEYS`, run `pnpm db:reencrypt`, then remove the old entry.
 
+### Accounts
+
+- Google's access tokens and profile pictures are not stored.
+- Deleting an account stops its sandboxes and removes everything it owns. What its runs cost stays, without the user, because the site's budget counts it.
+- Sessions end after 7 days without use. Ended ones, and runs older than a year, are deleted at the next sign-in by anyone.
+- `/privacy` describes all of this to users. **Change it whenever you change what is stored.** If you run your own copy, it needs your own details, and a check by someone who knows the law where you are.
+
 ## Usage limits
 
 | Limit   | Default                    | Applies to                                                   |
@@ -170,7 +181,7 @@ Credits reset at midnight UTC. All limits can be changed with environment variab
 | UI        | Tailwind CSS, shadcn/ui                 |
 | Database  | Postgres on Neon, Drizzle ORM           |
 | Sandboxes | Vercel Sandbox (Firecracker microVMs)   |
-| Auth      | Better Auth, email and password         |
+| Auth      | Better Auth, with email or Google       |
 | Tooling   | pnpm, ESLint, Prettier, Vitest          |
 
 ## Getting started
@@ -199,6 +210,18 @@ pnpm sandbox:snapshot       # builds the two sandbox images and prints their IDs
 ```
 
 Put the printed `SANDBOX_SNAPSHOT_ID` and `SANDBOX_PREVIEW_SNAPSHOT_ID` in `.env.local`.
+
+### Google sign-in
+
+Optional. Without it, the button is hidden and people register with an email and password.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/auth/overview), create a project and set up its consent screen. The home, privacy and terms pages are `/`, `/privacy` and `/terms`. Only the basic scopes are used: `openid`, `email` and `profile`.
+2. Create an OAuth client of the type "Web application" for each place the app runs, with the redirect address `<APP_URL>/api/auth/callback/google`.
+3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+
+Set `SUPPORT_EMAIL` as well. The privacy and support pages show it, and it is read when the app is built.
+
+Google never signs anyone in to an existing password account by itself, because the email of such an account is not verified. Its owner can connect Google in the settings.
 
 ## Adding a language
 
@@ -243,6 +266,8 @@ All routes use the session cookie set at sign-in. Errors are returned as `{ "err
 | `PATCH /api/sandboxes/:id`          | Update files in a running preview                                     |
 | `DELETE /api/sandboxes/:id`         | Stop a preview or terminal                                            |
 | `GET /api/usage`                    | Your credits, totals and recent runs                                  |
+| `DELETE /api/account/sessions`      | Sign out all other devices                                            |
+| `DELETE /api/account/sessions/:id`  | Sign out one device                                                   |
 | `GET /api/variables`                | List your variables' names                                            |
 | `PUT /api/variables/:name`          | Add or replace a variable. Body: `value`                              |
 | `DELETE /api/variables/:name`       | Delete it                                                             |

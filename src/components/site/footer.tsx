@@ -5,6 +5,12 @@ import { PAGE_KINDS, pagePath } from "@/lib/pages";
 import { labelOf } from "@/lib/project";
 import { SITE } from "@/lib/site";
 
+const POLICIES = [
+  { href: "/support", label: "Support" },
+  { href: "/privacy", label: "Privacy" },
+  { href: "/terms", label: "Terms" },
+] as const;
+
 export function SiteFooter() {
   return (
     <footer className="mt-auto border-t">
@@ -15,6 +21,15 @@ export function SiteFooter() {
           <a href={SITE.repository} className="underline underline-offset-4 hover:text-foreground">
             Source code on GitHub
           </a>
+          <ul className="flex gap-5">
+            {POLICIES.map(({ href, label }) => (
+              <li key={href}>
+                <Link href={href} className="hover:text-foreground">
+                  {label}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
         <nav aria-label="Languages and frameworks">
           <ul className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3">

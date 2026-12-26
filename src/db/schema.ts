@@ -158,9 +158,8 @@ export const run = pgTable(
   "run",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: text("user_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+    /** Empty once the account is deleted. The row stays, because the site's budget counts it. */
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
     kind: text("kind").$type<RunKind>().default("snippet").notNull(),
     language: text("language").notNull(),
     /** What the run counted against the daily allowance. Zero when it never started. */
