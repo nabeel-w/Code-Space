@@ -99,9 +99,9 @@ export async function startLive<Kind extends LiveKind>(
   if (verdict === "block") return { kind: "blocked", findings };
   const { id } = reserved;
 
-  const previous = await db.transaction(async (tx) => {
+  const { previous, own } = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId}, 0))`);
-    const rows = await tx
+    const previous = await tx
       .update(liveSandbox)
       .set({ stoppedAt: now })
       .where(
@@ -113,8 +113,11 @@ export async function startLive<Kind extends LiveKind>(
       )
       .returning();
     const expiresAt = nextExpiry(kind, now, now);
-    await tx.insert(liveSandbox).values({ id, userId, kind, template, startedAt: now, expiresAt });
-    return rows;
+    const [own] = await tx
+      .insert(liveSandbox)
+      .values({ id, userId, kind, template, startedAt: now, expiresAt })
+      .returning();
+    return { previous, own };
   });
 
   const [started] = await Promise.allSettled([
@@ -139,8 +142,7 @@ export async function startLive<Kind extends LiveKind>(
     .where(and(eq(liveSandbox.id, id), isNull(liveSandbox.stoppedAt)))
     .returning();
   if (!row) {
-    const [replaced] = await db.select().from(liveSandbox).where(eq(liveSandbox.id, id));
-    if (replaced) await shutDown({ db, host }, replaced, new Date());
+    await shutDown({ db, host }, own, new Date());
     return { kind: "replaced" };
   }
   return {
@@ -245,6 +247,15 @@ export async function stopLive(
   // Without a URL it is still starting, and stops itself when it sees the claim.
   if (row?.url) await shutDown(dependencies, row, now);
   return true;
+}
+
+/** Stops everything a user has running. */
+export async function stopAllLive(dependencies: Dependencies, userId: string): Promise<void> {
+  const rows = await dependencies.db
+    .select({ id: liveSandbox.id })
+    .from(liveSandbox)
+    .where(and(eq(liveSandbox.userId, userId), isNull(liveSandbox.stoppedAt)));
+  await Promise.all(rows.map(({ id }) => stopLive(dependencies, userId, id)));
 }
 
 /**

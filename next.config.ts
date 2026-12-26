@@ -25,6 +25,8 @@ const nextConfig: NextConfig = {
       headers: Object.entries(SECURITY_HEADERS).map(([key, value]) => ({ key, value })),
     },
   ],
+  // The usage page became part of the profile.
+  redirects: async () => [{ source: "/usage", destination: "/profile", permanent: true }],
   // Uploaded into each sandbox at run time, so it must ship with the server build.
   outputFileTracingIncludes: {
     "/api/run": ["./src/server/engine/driver.mjs"],

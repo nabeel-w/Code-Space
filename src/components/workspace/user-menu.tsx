@@ -1,6 +1,6 @@
 "use client";
 
-import { ChartColumn, CircleUser, KeyRound, LogOut } from "lucide-react";
+import { ChartColumn, CircleUser, KeyRound, LogOut, Settings } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -41,8 +41,13 @@ export function UserMenu({ name, onVariables }: { name: string; onVariables: () 
           <KeyRound aria-hidden /> Environment variables
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link href="/usage">
-            <ChartColumn aria-hidden /> Usage
+          <Link href="/profile">
+            <ChartColumn aria-hidden /> Profile and usage
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/settings">
+            <Settings aria-hidden /> Settings
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />

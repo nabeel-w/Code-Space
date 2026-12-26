@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { GoogleButton } from "./google-button";
 import { authClient } from "@/lib/auth-client";
 
 const COPY = {
@@ -27,9 +28,21 @@ const COPY = {
   },
 } as const;
 
-export function AuthForm({ mode, next }: { mode: keyof typeof COPY; next: string }) {
+export function AuthForm({
+  mode,
+  next,
+  google,
+  problem,
+}: {
+  mode: keyof typeof COPY;
+  next: string;
+  /** Whether Google sign-in is set up. */
+  google: boolean;
+  /** Why the last sign-in with Google failed. */
+  problem?: string;
+}) {
   const router = useRouter();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState(problem);
   const [pending, setPending] = useState(false);
   const copy = COPY[mode];
 
@@ -66,6 +79,14 @@ export function AuthForm({ mode, next }: { mode: keyof typeof COPY; next: string
   return (
     <form onSubmit={submit} className="flex w-full max-w-sm flex-col gap-5">
       <h1 className="font-mono text-2xl font-bold">{copy.title}</h1>
+      {google && (
+        <>
+          <GoogleButton next={next} />
+          <div className="flex items-center gap-3 text-sm text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+            or
+          </div>
+        </>
+      )}
       {mode === "register" && (
         <div className="flex flex-col gap-2">
           <Label htmlFor="name">Name</Label>
@@ -110,6 +131,21 @@ export function AuthForm({ mode, next }: { mode: keyof typeof COPY; next: string
         >
           {copy.switchLabel}
         </Link>
+      </p>
+      <p className="border-t pt-5 text-sm text-muted-foreground">
+        By continuing, you agree to the{" "}
+        <Link href="/terms" className="underline underline-offset-4">
+          terms
+        </Link>{" "}
+        and the{" "}
+        <Link href="/privacy" className="underline underline-offset-4">
+          privacy policy
+        </Link>
+        . Need help? See{" "}
+        <Link href="/support" className="underline underline-offset-4">
+          support
+        </Link>
+        .
       </p>
     </form>
   );
