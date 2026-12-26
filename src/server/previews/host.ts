@@ -10,6 +10,7 @@ export interface PreviewHost {
     name: string,
     template: TemplateId,
     files: PreviewFiles,
+    env: Record<string, string>,
     timeoutMs: number,
   ): Promise<string>;
   write(name: string, template: TemplateId, files: PreviewFiles): Promise<void>;

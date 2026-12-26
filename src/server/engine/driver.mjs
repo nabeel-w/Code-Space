@@ -40,7 +40,7 @@ function runStage({ command, timeoutMs, stdin = "" }) {
 
     const child = spawn("bash", ["-c", WRAPPER, "bash", ...command], {
       cwd: job.dir,
-      env: { PATH: job.path, HOME: job.dir, TMPDIR: job.dir, LANG: "C.UTF-8" },
+      env: { ...job.env, PATH: job.path, HOME: job.dir, TMPDIR: job.dir, LANG: "C.UTF-8" },
       detached: true, // Own process group, so background children die with it.
       ...job.user,
     });

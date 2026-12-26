@@ -6,11 +6,13 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { LanguageId } from "@/lib/languages";
 import type { TemplateId } from "@/lib/templates";
 import type { RunStatus } from "@/server/engine/types";
 import type { Finding, Verdict } from "@/server/threats/analyze";
@@ -123,8 +125,9 @@ export const snippet = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
-    language: text("language").notNull(),
-    code: text("code").notNull(),
+    language: text("language").$type<LanguageId | TemplateId>().notNull(),
+    /** The files, encrypted. Read and write it through src/server/snippets.ts. */
+    content: text("content").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .defaultNow()
@@ -134,7 +137,20 @@ export const snippet = pgTable(
   (table) => [index("snippet_user_updated_idx").on(table.userId, table.updatedAt)],
 );
 
-export type Snippet = typeof snippet.$inferSelect;
+/** Environment variables for the user's own sandboxes. */
+export const variable = pgTable(
+  "variable",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** Encrypted. Read and write it through src/server/variables.ts. */
+    value: text("value").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.name] })],
+);
 
 /** One row per attempted run. Holds metadata only: never the code, its input or its output. */
 export const run = pgTable(

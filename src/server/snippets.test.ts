@@ -1,65 +1,96 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
-import type { Database } from "@/db";
 import { snippet, user } from "@/db/schema";
-import { createTestDatabase, createTestUser } from "@/db/testing";
+import { createTestStore, createTestUser } from "@/db/testing";
 import {
   createSnippet,
   deleteSnippet,
   getSnippet,
   listSnippets,
   MAX_SNIPPETS,
+  snippetInput,
+  type SnippetInput,
   updateSnippet,
 } from "./snippets";
+import type { Store } from "./store";
 
-const input = { title: "Hello", language: "python", code: "print('hi')" };
-let db: Database;
+const input: SnippetInput = {
+  title: "Hello",
+  language: "python",
+  files: { "main.py": "print('hi')" },
+};
+let store: Store;
 
 beforeAll(async () => {
-  db = await createTestDatabase();
-  await Promise.all(["ada", "bob", "cy", "dee"].map((id) => createTestUser(db, id)));
+  store = await createTestStore();
+  await Promise.all(["ada", "bob", "cy", "dee"].map((id) => createTestUser(store.db, id)));
 });
 
 describe("snippets", () => {
   it("lets the owner create, read, update and delete", async () => {
-    const created = await createSnippet(db, "ada", input);
+    const created = await createSnippet(store, "ada", input);
     expect(created).toMatchObject(input);
     const id = created!.id;
 
-    expect(await updateSnippet(db, "ada", id, { title: "Renamed" })).toMatchObject({
+    expect(await updateSnippet(store, "ada", id, { title: "Renamed" })).toMatchObject({
       title: "Renamed",
-      code: input.code,
+      files: input.files,
     });
-    expect(await listSnippets(db, "ada")).toHaveLength(1);
-    expect(await deleteSnippet(db, "ada", id)).toBe(true);
-    expect(await getSnippet(db, "ada", id)).toBeNull();
+    expect(await listSnippets(store, "ada")).toHaveLength(1);
+    expect(await deleteSnippet(store, "ada", id)).toBe(true);
+    expect(await getSnippet(store, "ada", id)).toBeNull();
   });
 
   it("hides a snippet from every other user", async () => {
-    const { id } = (await createSnippet(db, "ada", input))!;
+    const { id } = (await createSnippet(store, "ada", input))!;
 
-    expect(await getSnippet(db, "bob", id)).toBeNull();
-    expect(await updateSnippet(db, "bob", id, { code: "stolen" })).toBeNull();
-    expect(await deleteSnippet(db, "bob", id)).toBe(false);
-    expect(await listSnippets(db, "bob")).toEqual([]);
-    expect(await getSnippet(db, "ada", id)).toMatchObject({ code: input.code });
+    expect(await getSnippet(store, "bob", id)).toBeNull();
+    expect(await updateSnippet(store, "bob", id, { files: { "main.py": "stolen" } })).toBeNull();
+    expect(await deleteSnippet(store, "bob", id)).toBe(false);
+    expect(await listSnippets(store, "bob")).toEqual([]);
+    expect(await getSnippet(store, "ada", id)).toMatchObject({ files: input.files });
   });
 
   it("treats a malformed id as not found", async () => {
-    expect(await getSnippet(db, "ada", "not-a-uuid")).toBeNull();
-    expect(await deleteSnippet(db, "ada", "' or 1=1 --")).toBe(false);
+    expect(await getSnippet(store, "ada", "not-a-uuid")).toBeNull();
+    expect(await deleteSnippet(store, "ada", "' or 1=1 --")).toBe(false);
   });
 
   it("stops at the snippet limit", async () => {
-    await db
-      .insert(snippet)
-      .values(Array.from({ length: MAX_SNIPPETS }, () => ({ ...input, userId: "cy" })));
-    expect(await createSnippet(db, "cy", input)).toBeNull();
+    await store.db.insert(snippet).values(
+      Array.from({ length: MAX_SNIPPETS }, () => ({
+        title: "x",
+        language: "python" as const,
+        content: "x",
+        userId: "cy",
+      })),
+    );
+    expect(await createSnippet(store, "cy", input)).toBeNull();
   });
 
   it("removes snippets with their owner", async () => {
-    await createSnippet(db, "dee", input);
-    await db.delete(user).where(eq(user.id, "dee"));
-    expect(await listSnippets(db, "dee")).toEqual([]);
+    await createSnippet(store, "dee", input);
+    await store.db.delete(user).where(eq(user.id, "dee"));
+    expect(await listSnippets(store, "dee")).toEqual([]);
+  });
+
+  it("stores no plaintext, and cannot read a row moved to another user", async () => {
+    const { id } = (await createSnippet(store, "ada", input))!;
+    const [row] = await store.db.select().from(snippet).where(eq(snippet.id, id));
+    expect(JSON.stringify(row)).not.toContain("print");
+    await store.db.update(snippet).set({ userId: "bob" }).where(eq(snippet.id, id));
+    await expect(getSnippet(store, "bob", id)).rejects.toThrow();
+  });
+
+  it("checks the files against the language", () => {
+    const valid = (language: string, files: Record<string, string>) =>
+      snippetInput.safeParse({ title: "x", language, files }).success;
+    expect(valid("python", { "main.py": "" })).toBe(true);
+    expect(valid("python", { "other.py": "" })).toBe(false);
+    expect(valid("python", { "main.py": "", "b.py": "" })).toBe(false);
+    expect(valid("python", { "main.py": "x".repeat(64 * 1024 + 1) })).toBe(false);
+    expect(valid("react", { "src/App.tsx": "", "src/a.css": "" })).toBe(true);
+    expect(valid("react", { "vite.config.js": "" })).toBe(false);
+    expect(valid("cobol", { "main.py": "" })).toBe(false);
   });
 });

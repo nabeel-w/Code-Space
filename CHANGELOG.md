@@ -22,6 +22,9 @@ Notable changes to this project are recorded here. The format follows [Keep a Ch
 - Daily credits and a rate limit for each user, and a site-wide limit that stops runs before the sandbox plan runs out (#5)
 - Usage page and `GET /api/usage`, with credits left, runs per day, languages and recent runs (#5)
 - Live previews of React, React with TanStack Router and Query, and Next.js projects, with hot reload. Each runs in its own microVM (#10)
+- Saved code and environment variables are encrypted before they reach the database, with support for changing the key (#24)
+- Environment variables for your own runs and previews. Values cannot be read back after saving (#24)
+- Snippets can hold frontend projects with several files (#24)
 - Standard input and program arguments (#9)
 
 ### Changed

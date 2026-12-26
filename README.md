@@ -94,6 +94,15 @@ Each rule has a score, and scores add up:
 
 Matches in comments or program input can flag a run but not block it. Static checks can be evaded, so this is an early warning, not the security boundary.
 
+## Private data
+
+Saved code and environment variables are encrypted with AES-256-GCM before they reach the database. Each value is tied to its owner and record, so it cannot be read from another user's row. Snippet titles and variable names are not encrypted.
+
+- The keys are in `ENCRYPTION_KEYS`, never in the database. **Back them up: without the key, saved code cannot be read.**
+- Variable values are never sent back to the browser. They are passed to the user's own runs and previews, so that user's code can print them.
+- The server decrypts code to run it, so this protects against a leaked database, not against someone who controls the app.
+- To rotate the key, put a new entry first in `ENCRYPTION_KEYS`, run `pnpm db:reencrypt`, then remove the old entry.
+
 ## Usage limits
 
 | Limit   | Default                    | Applies to                                           |
@@ -121,6 +130,7 @@ Credits reset at midnight UTC. All limits can be changed with environment variab
 | `pnpm sandbox:snapshot` | Build the sandbox images                                    |
 | `pnpm db:generate`      | Create a migration after changing the schema                |
 | `pnpm db:migrate`       | Apply migrations                                            |
+| `pnpm db:reencrypt`     | Encrypt saved data again after adding a key                 |
 
 ## API
 
@@ -135,10 +145,13 @@ All routes use the session cookie set at sign-in. Errors are returned as `{ "err
 | `POST /api/previews/:id/heartbeat` | Keep it running. Send one a minute                                    |
 | `DELETE /api/previews/:id`         | Stop it                                                               |
 | `GET /api/usage`                   | Your credits, totals and recent runs                                  |
+| `GET /api/variables`               | List your variables' names                                            |
+| `PUT /api/variables/:name`         | Add or replace a variable. Body: `value`                              |
+| `DELETE /api/variables/:name`      | Delete it                                                             |
 | `GET /api/snippets`                | List your snippets, without the code                                  |
-| `POST /api/snippets`               | Save a snippet                                                        |
+| `POST /api/snippets`               | Save a snippet. Body: `title`, `language` (or template) and `files`   |
 | `GET /api/snippets/:id`            | Read one of your snippets                                             |
-| `PATCH /api/snippets/:id`          | Change its title, language or code                                    |
+| `PATCH /api/snippets/:id`          | Change its title or files                                             |
 | `DELETE /api/snippets/:id`         | Delete it                                                             |
 
 ## Contributing

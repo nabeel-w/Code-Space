@@ -14,7 +14,7 @@ const stage = {
 
 describe("createJob", () => {
   it.each(LANGUAGES.map((language) => language.id))("runs %s as the unprivileged user", (id) => {
-    const job = createJob({ language: id, code: "code", stdin: "in", args: ["--flag"] });
+    const job = createJob({ language: id, code: "code", stdin: "in", args: ["--flag"], env: {} });
     expect(job.user).toEqual(RUNNER);
     expect(Object.values(job.files)).toEqual(["code"]);
     expect(job.run.command.at(-1)).toBe("--flag");

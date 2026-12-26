@@ -9,6 +9,8 @@ import { vercelSandbox } from "@/server/engine/vercel-sandbox";
 import { settleExpired } from "@/server/previews/previews";
 import { vercelPreviewHost } from "@/server/previews/vercel-host";
 import { runCode } from "@/server/runs";
+import { store } from "@/server/store";
+import { variablesFor } from "@/server/variables";
 
 export const maxDuration = 60;
 
@@ -28,11 +30,10 @@ export const POST = withUser(async (request, user) => {
   const input = await readJson(request, runInput);
   // Keeps the site budget up to date with previews that stopped by themselves.
   after(() => settleExpired({ db: db(), host: vercelPreviewHost }));
-  const outcome = await runCode(
-    { db: db(), executor: vercelSandbox, quota: env() },
-    user.id,
-    input,
-  );
+  const outcome = await runCode({ db: db(), executor: vercelSandbox, quota: env() }, user.id, {
+    ...input,
+    env: await variablesFor(store(), user.id),
+  });
 
   if (outcome.kind === "denied") throw denied(outcome.denial);
 

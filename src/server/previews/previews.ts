@@ -65,7 +65,7 @@ export async function startPreview(
   { db, host, quota }: Dependencies & { quota: QuotaConfig },
   userId: string,
   template: TemplateId,
-  files: PreviewFiles,
+  { files, env = {} }: { files: PreviewFiles; env?: Record<string, string> },
   now = new Date(),
 ): Promise<StartOutcome> {
   const { verdict, score, findings } = analyzeFiles(files);
@@ -101,7 +101,7 @@ export async function startPreview(
   });
 
   const [started] = await Promise.allSettled([
-    host.start(sandboxName(id), template, files, PREVIEW_LIMITS.idleMs),
+    host.start(sandboxName(id), template, files, env, PREVIEW_LIMITS.idleMs),
     // One that is still starting has no sandbox to stop yet. It cleans up after itself below.
     ...previous.filter((row) => row.url).map((row) => shutDown({ db, host }, row, now)),
   ]);

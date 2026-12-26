@@ -22,6 +22,7 @@
     "format:check": "prettier --check .",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "db:reencrypt": "node scripts/reencrypt.mjs",
     "sandbox:snapshot": "node scripts/build-snapshot.mjs",
     "test:sandbox": "vitest run --config vitest.sandbox.config.ts"
   },
