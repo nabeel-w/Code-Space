@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LANGUAGES, type LanguageId } from "@/lib/languages";
+import { pageOf } from "@/lib/pages";
 import { LIMITS } from "./limits";
 import { vercelSandbox } from "./vercel-sandbox";
 
@@ -23,6 +24,11 @@ describe.concurrent("languages", () => {
       stdout: "Hello, world!\n",
       stderr: "",
     });
+  });
+
+  it.each(LANGUAGES)("$label prints what its page says", async ({ id }) => {
+    const { code, output } = pageOf(id).example!;
+    expect(await run(id, code)).toMatchObject({ status: "success", stdout: output, stderr: "" });
   });
 
   it("reports compile errors separately", async () => {

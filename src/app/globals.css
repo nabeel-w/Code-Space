@@ -79,4 +79,11 @@
   html {
     @apply font-sans;
   }
+  /* Show code as it was typed. */
+  code,
+  pre,
+  .font-mono,
+  .cm-scroller {
+    font-variant-ligatures: none;
+  }
 }

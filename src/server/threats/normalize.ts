@@ -58,10 +58,17 @@ function joinStrings(code: string): string {
   );
 }
 
+/** Lenient, like most decoders. Works in the browser too, for the demo on the home page. */
+function fromBase64(value: string): string {
+  const digits = value.replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/, "");
+  return atob(digits.length % 4 === 1 ? digits.slice(0, -1) : digits);
+}
+
 function* encodedStrings(code: string): Generator<string> {
   for (const [value] of code.matchAll(/[A-Za-z0-9+/_-]{12,}={0,2}/g)) {
-    if (/^(?:[0-9a-f]{2})+$/i.test(value)) yield Buffer.from(value, "hex").toString("latin1");
-    yield Buffer.from(value, "base64").toString("latin1");
+    if (/^(?:[0-9a-f]{2})+$/i.test(value))
+      yield value.replace(/../g, (pair) => String.fromCharCode(parseInt(pair, 16)));
+    yield fromBase64(value);
   }
   // Character code lists, such as String.fromCharCode(47, 98) or [47, 98].
   for (const [value] of code.matchAll(/(?:\b(?:0x[0-9a-f]{2}|\d{2,3})\b\s{0,5},?\s{0,5}){5,}/gi)) {
