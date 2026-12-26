@@ -1,7 +1,5 @@
 # Code-Space
 
-[![CI](https://github.com/nabeel-w/Code-Space/actions/workflows/ci.yml/badge.svg)](https://github.com/nabeel-w/Code-Space/actions/workflows/ci.yml)
-
 Write code in the browser and run it in an isolated microVM.
 
 > [!IMPORTANT]
