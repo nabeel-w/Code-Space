@@ -12,6 +12,17 @@ Notable changes to this project are recorded here. The format follows [Keep a Ch
 - Environment variables checked at startup, with a documented `.env.example` (#1)
 - CI that checks formatting, lint, types, tests and the build in parallel, plus a check that changes are recorded here (#2)
 - Pull request and issue templates, and weekly dependency updates (#2)
+- Accounts with email and password, using httpOnly cookie sessions stored in Postgres (#8)
+- Snippets API, where every query is limited to the owner (#8)
+
+### Changed
+
+- Data moved from MongoDB to Postgres on Neon, using Drizzle and checked-in migrations. Existing MongoDB data is not migrated (#8)
+
+### Fixed
+
+- Any signed-in user could edit or delete another user's code (#8)
+- Signing out did not end access to the code routes, and tokens effectively never expired (#8)
 
 ### Removed
 

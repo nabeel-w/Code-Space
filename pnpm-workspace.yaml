@@ -1,3 +1,5 @@
+# These packages work without their install scripts, so none are allowed to run.
 allowBuilds:
+  esbuild: false
   sharp: false
   unrs-resolver: false
