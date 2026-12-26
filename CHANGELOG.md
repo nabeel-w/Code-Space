@@ -19,6 +19,8 @@ Notable changes to this project are recorded here. The format follows [Keep a Ch
 - `POST /api/run`, which reports compile errors, runtime errors, timeouts and output limits separately (#9)
 - Submissions are checked before they run. Code that looks hostile is blocked without starting a sandbox, and suspicious code is flagged (#4)
 - A record of every run: language, status, verdict and resources used, but never the code or its output (#4)
+- Daily credits and a rate limit for each user, and a site-wide limit that stops runs before the sandbox plan runs out (#5)
+- Usage page and `GET /api/usage`, with credits left, runs per day, languages and recent runs (#5)
 - Standard input and program arguments (#9)
 
 ### Changed

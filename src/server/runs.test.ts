@@ -15,6 +15,13 @@ const result: RunResult = {
   signal: null,
   durationMs: 12,
 };
+const quota = {
+  DAILY_CREDITS: 50,
+  RUNS_PER_MINUTE: 100,
+  BUDGET_CPU_HOURS: 5,
+  BUDGET_MEMORY_GB_HOURS: 420,
+  BUDGET_SANDBOXES: 5000,
+};
 const usage = { cpuMs: 1500, networkBytes: 9000, sandboxMs: 5000 };
 
 const dispose = vi.fn(async () => usage);
@@ -32,7 +39,7 @@ const latest = async () =>
 
 describe("runCode", () => {
   it("records the result, then the usage once the sandbox stops", async () => {
-    const outcome = await runCode({ db, executor: { execute } }, "ada", request);
+    const outcome = await runCode({ db, quota, executor: { execute } }, "ada", request);
     expect(outcome).toMatchObject({ kind: "finished", result });
     expect(await latest()).toMatchObject({ status: "success", durationMs: 12, cpuMs: null });
 
@@ -42,7 +49,7 @@ describe("runCode", () => {
   });
 
   it("never starts a sandbox for blocked code", async () => {
-    const outcome = await runCode({ db, executor: { execute } }, "ada", {
+    const outcome = await runCode({ db, quota, executor: { execute } }, "ada", {
       ...request,
       code: 'open("/etc/shadow")',
     });
@@ -57,7 +64,7 @@ describe("runCode", () => {
   });
 
   it("runs flagged code and records why it was flagged", async () => {
-    const outcome = await runCode({ db, executor: { execute } }, "ada", {
+    const outcome = await runCode({ db, quota, executor: { execute } }, "ada", {
       ...request,
       code: 'open("/etc/passwd")',
     });
@@ -68,8 +75,18 @@ describe("runCode", () => {
   it("records a sandbox failure", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     execute.mockRejectedValueOnce(new EngineError("down"));
-    const outcome = await runCode({ db, executor: { execute } }, "ada", request);
+    const outcome = await runCode({ db, quota, executor: { execute } }, "ada", request);
     expect(outcome.kind).toBe("unavailable");
-    expect(await latest()).toMatchObject({ status: "engine_error" });
+    expect(await latest()).toMatchObject({ status: "engine_error", credits: 0 });
+  });
+
+  it("does not start a sandbox once a limit is reached", async () => {
+    const outcome = await runCode(
+      { db, quota: { ...quota, DAILY_CREDITS: 0 }, executor: { execute } },
+      "ada",
+      request,
+    );
+    expect(outcome).toMatchObject({ kind: "denied", denial: { reason: "credits" } });
+    expect(execute).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,7 @@
 import "server-only";
 import type { z } from "zod";
 import { auth, currentUser } from "./auth";
+import type { Denial } from "./quota";
 
 type User = NonNullable<Awaited<ReturnType<typeof currentUser>>>;
 
@@ -10,9 +11,31 @@ export class ApiError extends Error {
     readonly status: number,
     message: string,
     readonly details?: Record<string, unknown>,
+    readonly headers?: Record<string, string>,
   ) {
     super(message);
   }
+}
+
+/** Explains why a run was refused. */
+export function denied(denial: Denial): ApiError {
+  if (denial.reason === "budget") {
+    return new ApiError(
+      503,
+      "Code-Space has used its sandbox allowance for now. Please try again another day.",
+      { reason: denial.reason },
+    );
+  }
+  const message =
+    denial.reason === "rate"
+      ? `Too many runs. Try again in ${denial.retryAfter} seconds.`
+      : `This needs ${denial.needed} credit${denial.needed === 1 ? "" : "s"} and you have ${denial.left} left today. Credits reset at midnight UTC.`;
+  return new ApiError(
+    429,
+    message,
+    { reason: denial.reason },
+    { "Retry-After": String(denial.retryAfter) },
+  );
 }
 
 /**
@@ -35,7 +58,10 @@ export function withUser<Context>(
       return await handler(request, user, routeContext);
     } catch (error) {
       if (error instanceof ApiError) {
-        return Response.json({ error: error.message, ...error.details }, { status: error.status });
+        return Response.json(
+          { error: error.message, ...error.details },
+          { status: error.status, headers: error.headers },
+        );
       }
       console.error(error);
       return Response.json({ error: "Something went wrong. Try again." }, { status: 500 });

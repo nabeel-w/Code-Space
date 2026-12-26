@@ -11,6 +11,13 @@ const schema = z.object({
   SANDBOX_SNAPSHOT_ID: z.string().optional(),
   /** Must be the region the snapshot was created in. */
   SANDBOX_REGION: z.string().default("fra1"),
+  /** Allowance per user, reset at midnight UTC. A snippet costs 1, a preview 10. */
+  DAILY_CREDITS: z.coerce.number().int().min(0).default(50),
+  RUNS_PER_MINUTE: z.coerce.number().int().min(1).default(6),
+  /** The provider plan's monthly allowance, shared by all users. Defaults to Vercel Hobby. */
+  BUDGET_CPU_HOURS: z.coerce.number().positive().default(5),
+  BUDGET_MEMORY_GB_HOURS: z.coerce.number().positive().default(420),
+  BUDGET_SANDBOXES: z.coerce.number().positive().default(5000),
 });
 
 export type Env = z.infer<typeof schema>;
