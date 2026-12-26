@@ -43,6 +43,8 @@ Notable changes to this project are recorded here. The format follows [Keep a Ch
 - Settings page to change your name and password, see and sign out your devices, connect Google, and delete your account (#28)
 - Privacy policy, terms and support pages (#28)
 - Expired sessions, and records of runs older than a year, are deleted (#28)
+- Docker image that runs as an unprivileged user, and `docker compose up` to start the app with its own Postgres (#7)
+- `GET /api/health`, which reports whether the app can reach its database (#7)
 
 ### Changed
 

@@ -1,0 +1,62 @@
+# The whole app with its own database: docker compose up --build
+# Only the database, for `pnpm dev`:    docker compose up db
+#
+# Settings come from .env.local, except the database, which is always the one below.
+name: code-space
+
+x-database: &database
+  DATABASE_URL: postgresql://postgres:postgres@db:5432/code_space
+  DATABASE_URL_UNPOOLED: ""
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: code_space
+      # Fine for a database that only this computer can reach.
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - 127.0.0.1:5432:5432
+    volumes:
+      - database:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "--username=postgres", "--dbname=code_space", "--host=127.0.0.1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    build:
+      context: .
+      target: migrate
+    environment: *database
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    build:
+      context: .
+      target: app
+      args:
+        APP_URL: ${APP_URL:-http://localhost:3000}
+        SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
+    env_file: .env.local
+    environment:
+      <<: *database
+      APP_URL: ${APP_URL:-http://localhost:3000}
+    ports:
+      - 127.0.0.1:3000:3000
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/.next/cache:uid=1000,gid=1000
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  database:

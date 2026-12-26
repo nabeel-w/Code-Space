@@ -223,6 +223,25 @@ Set `SUPPORT_EMAIL` as well. The privacy and support pages show it, and it is re
 
 Google never signs anyone in to an existing password account by itself, because the email of such an account is not verified. Its owner can connect Google in the settings.
 
+### Docker
+
+With Docker, one command starts the app and its own Postgres, and applies the migrations:
+
+```bash
+cp .env.example .env.local   # then set BETTER_AUTH_SECRET and ENCRYPTION_KEYS
+docker compose up --build
+```
+
+The app is at `http://localhost:3000`. For development, `docker compose up db` starts only the database.
+
+- The image holds only what the server needs. It runs as an unprivileged user, on a read-only file system.
+- No settings from `.env.local` go into the image. They are read when it starts.
+- `APP_URL` and `SUPPORT_EMAIL` are the exception. They are written into the public pages, so set them in your shell when you build.
+- `GET /api/health` answers 200 when the app can reach its database, and 503 when it cannot.
+- Code still runs in Vercel Sandbox, never in this container. That needs `VERCEL_TOKEN`, `VERCEL_TEAM_ID` and `VERCEL_PROJECT_ID`, and the two snapshot IDs.
+
+`docker compose down` stops everything and keeps the data. Adding `--volumes` deletes the data too.
+
 ## Adding a language
 
 1. Add an entry to `src/lib/languages.ts`.
@@ -253,7 +272,7 @@ The home page and one page for each language (`/run/python` and so on) are stati
 
 ## API
 
-All routes use the session cookie set at sign-in. Errors are returned as `{ "error": "message" }`.
+All routes except `/api/health` use the session cookie set at sign-in. Errors are returned as `{ "error": "message" }`.
 
 | Route                               | What it does                                                          |
 | ----------------------------------- | --------------------------------------------------------------------- |
@@ -266,6 +285,7 @@ All routes use the session cookie set at sign-in. Errors are returned as `{ "err
 | `PATCH /api/sandboxes/:id`          | Update files in a running preview                                     |
 | `DELETE /api/sandboxes/:id`         | Stop a preview or terminal                                            |
 | `GET /api/usage`                    | Your credits, totals and recent runs                                  |
+| `GET /api/health`                   | Whether the app can reach its database                                |
 | `DELETE /api/account/sessions`      | Sign out all other devices                                            |
 | `DELETE /api/account/sessions/:id`  | Sign out one device                                                   |
 | `GET /api/variables`                | List your variables' names                                            |

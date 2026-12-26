@@ -19,6 +19,8 @@ const SECURITY_HEADERS = {
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // A folder with only what the server needs, for the Docker image.
+  output: process.env.BUILD_STANDALONE ? "standalone" : undefined,
   headers: async () => [
     {
       source: "/:path*",

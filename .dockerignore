@@ -1,0 +1,11 @@
+# Everything is left out, unless the build needs it. That keeps secrets such as .env.local out.
+*
+!drizzle.config.ts
+!next.config.ts
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!src
+!tsconfig.json
+**/*.test.ts
+**/.DS_Store
