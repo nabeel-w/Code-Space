@@ -1,15 +1,17 @@
 // Builds the images that sandboxes start from, so that no run has to install
 // anything or reach the network. Prints the snapshot IDs.
 //
-//   pnpm sandbox:snapshot           both images
+//   pnpm sandbox:snapshot           all images
 //   pnpm sandbox:snapshot run       compilers and runtimes, for running code
 //   pnpm sandbox:snapshot preview   Vite and Next.js projects, for live previews
+//   pnpm sandbox:snapshot agent     Codex, for the coding agent
 //
 // Rerun it for security updates or after changing a toolchain or template, then
 // update the matching environment variable.
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { Sandbox } from "@vercel/sandbox";
 import { TEMPLATES } from "../src/lib/templates.ts";
+import { CODEX_VERSION } from "../src/server/agent/codex-setup.ts";
 
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 const region = process.env.SANDBOX_REGION || "fra1";
@@ -49,11 +51,15 @@ const PACKAGES = [
 
 const runImage = {
   variable: "SANDBOX_SNAPSHOT_ID",
-  files: ["package.json", "server.mjs", "bashrc"].map((name) => [
-    `/opt/terminal/${name}`,
-    read(`sandbox/terminal/${name}`),
-  ]),
+  files: [
+    ...JAIL_FILES,
+    ...["package.json", "server.mjs", "bashrc"].map((name) => [
+      `/opt/terminal/${name}`,
+      read(`sandbox/terminal/${name}`),
+    ]),
+  ],
   steps: [
+    ...JAIL_STEPS,
     [
       "Installing toolchains",
       `DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ${PACKAGES.join(" ")}`,
@@ -98,6 +104,7 @@ const byProject = Object.values(
 const previewImage = {
   variable: "SANDBOX_PREVIEW_SNAPSHOT_ID",
   files: [
+    ...JAIL_FILES,
     ...globSync("sandbox/{web,next}/**/*", { withFileTypes: true })
       .filter((entry) => entry.isFile())
       .map((entry) => `${entry.parentPath}/${entry.name}`)
@@ -114,6 +121,7 @@ const previewImage = {
     ),
   ],
   steps: [
+    ...JAIL_STEPS,
     [
       "Installing the projects",
       byProject
@@ -130,6 +138,19 @@ const previewImage = {
   ],
 };
 
+// Never runs users' code, so it has no jail. Its settings are written when it starts.
+const agentImage = {
+  variable: "SANDBOX_AGENT_SNAPSHOT_ID",
+  files: [],
+  steps: [
+    [
+      "Installing Codex",
+      `npm install --global --ignore-scripts --no-fund --no-audit @openai/codex@${CODEX_VERSION} &&
+       codex --version && install -d -o ubuntu -g ubuntu -m 700 /vercel/agent`,
+    ],
+  ],
+};
+
 async function build({ variable, files, steps }) {
   const sandbox = await Sandbox.create({
     image: "vercel/sandbox/node:26",
@@ -143,11 +164,13 @@ async function build({ variable, files, steps }) {
     sandbox.runCommand({ cmd: "bash", args: ["-euo", "pipefail", "-c", script], sudo: true });
 
   try {
-    const allFiles = [...JAIL_FILES, ...files].map(([path, content]) => ({ path, content }));
+    const allFiles = files.map(([path, content]) => ({ path, content }));
     const folders = new Set(allFiles.map(({ path }) => path.split("/").slice(0, 3).join("/")));
-    await run(`install -d -o ubuntu -g ubuntu ${[...folders].join(" ")}`);
-    await sandbox.writeFiles(allFiles);
-    for (const [label, script] of [...JAIL_STEPS, ...steps]) {
+    if (allFiles.length) {
+      await run(`install -d -o ubuntu -g ubuntu ${[...folders].join(" ")}`);
+      await sandbox.writeFiles(allFiles);
+    }
+    for (const [label, script] of steps) {
       console.error(`${label}…`);
       const result = await run(script);
       if (result.exitCode !== 0) {
@@ -163,6 +186,7 @@ async function build({ variable, files, steps }) {
   }
 }
 
+const images = { run: runImage, preview: previewImage, agent: agentImage };
 const only = process.argv[2];
-if (only !== "preview") await build(runImage);
-if (only !== "run") await build(previewImage);
+if (only && !images[only]) throw new Error(`Unknown image: ${only}`);
+for (const image of only ? [images[only]] : Object.values(images)) await build(image);

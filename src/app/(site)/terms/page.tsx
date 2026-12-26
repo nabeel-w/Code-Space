@@ -25,6 +25,12 @@ export default function TermsPage() {
         responsible for having the right to use what you put in it.
       </p>
 
+      <h2>The coding agent</h2>
+      <p>
+        Its answers come from an AI model and can be wrong. Check them before you use them. What you
+        send it goes to OpenAI, as the <Link href="/privacy">privacy policy</Link> describes.
+      </p>
+
       <h2>What is not allowed</h2>
       <ul>
         <li>Mining cryptocurrency, or using the sandboxes as free computing for something else</li>

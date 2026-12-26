@@ -21,6 +21,8 @@ const quota = {
   BUDGET_CPU_HOURS: 5,
   BUDGET_MEMORY_GB_HOURS: 420,
   BUDGET_SANDBOXES: 5000,
+  AGENT_DAILY_USES: 3,
+  AGENT_MONTHLY_USES: 300,
 };
 const usage = { cpuMs: 1500, networkBytes: 9000, sandboxMs: 5000 };
 

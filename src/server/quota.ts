@@ -1,4 +1,4 @@
-import { and, eq, gte, ne, sql } from "drizzle-orm";
+import { and, count, eq, gte, ne, sql } from "drizzle-orm";
 import type { Database } from "@/db";
 import { run, type RunKind } from "@/db/schema";
 import type { Env } from "@/env";
@@ -8,6 +8,7 @@ import { CREDIT_COST } from "@/lib/credits";
 export const BUDGET_CUTOFF: Record<RunKind, number> = {
   preview: 0.8,
   terminal: 0.8,
+  agent: 0.8,
   snippet: 0.95,
 };
 
@@ -22,12 +23,16 @@ export type QuotaConfig = Pick<
   | "BUDGET_CPU_HOURS"
   | "BUDGET_MEMORY_GB_HOURS"
   | "BUDGET_SANDBOXES"
+  | "AGENT_DAILY_USES"
+  | "AGENT_MONTHLY_USES"
 >;
 
 export type Denial =
   | { reason: "rate"; retryAfter: number }
   | { reason: "credits"; retryAfter: number; needed: number; left: number }
-  | { reason: "budget" };
+  | { reason: "budget" }
+  | { reason: "agent-uses"; retryAfter: number; limit: number }
+  | { reason: "agent-budget" };
 
 export const startOfDay = (now: Date) => new Date(Math.floor(now.getTime() / DAY) * DAY);
 export const nextReset = (now: Date) => new Date(startOfDay(now).getTime() + DAY);
@@ -40,6 +45,22 @@ export async function creditsUsed(db: Database, userId: string, now: Date): Prom
     .from(run)
     .where(and(eq(run.userId, userId), gte(run.createdAt, startOfDay(now))));
   return row.used;
+}
+
+/** Uses of the agent since a time, by one user or by everyone. Failed ones do not count. */
+export async function agentUses(db: Database, since: Date, userId?: string): Promise<number> {
+  const [row] = await db
+    .select({ uses: count() })
+    .from(run)
+    .where(
+      and(
+        eq(run.kind, "agent"),
+        ne(run.status, "engine_error"),
+        gte(run.createdAt, since),
+        userId === undefined ? undefined : eq(run.userId, userId),
+      ),
+    );
+  return row.uses;
 }
 
 /**
@@ -79,8 +100,15 @@ export async function reserveRun(
   // Blocked code never uses a sandbox, so it is free. It still counts towards the rate limit.
   const cost = values.status === "blocked" ? 0 : CREDIT_COST[values.kind];
 
-  if (cost > 0 && (await budgetUsed(db, config, now)) >= BUDGET_CUTOFF[values.kind]) {
+  if (
+    values.status !== "blocked" &&
+    (await budgetUsed(db, config, now)) >= BUDGET_CUTOFF[values.kind]
+  ) {
     return { reason: "budget" };
+  }
+  if (values.kind === "agent") {
+    const uses = await agentUses(db, new Date(now.getTime() - 30 * DAY));
+    if (uses >= config.AGENT_MONTHLY_USES) return { reason: "agent-budget" };
   }
 
   return db.transaction(async (tx) => {
@@ -99,9 +127,16 @@ export async function reserveRun(
       };
     }
 
+    const retryAfter = Math.ceil((nextReset(now).getTime() - now.getTime()) / 1000);
+    if (values.kind === "agent") {
+      const limit = config.AGENT_DAILY_USES;
+      if ((await agentUses(tx, startOfDay(now), userId)) >= limit) {
+        return { reason: "agent-uses", retryAfter, limit };
+      }
+    }
+
     const left = config.DAILY_CREDITS - (await creditsUsed(tx, userId, now));
     if (cost > left) {
-      const retryAfter = Math.ceil((nextReset(now).getTime() - now.getTime()) / 1000);
       return { reason: "credits", retryAfter, needed: cost, left: Math.max(0, left) };
     }
 

@@ -37,7 +37,7 @@ const STATUS_LABEL: Record<RecordedStatus, string> = {
 const formatMs = (ms: number | null) =>
   ms === null ? "–" : ms < 10_000 ? `${ms} ms` : `${Math.round(ms / 1000)} s`;
 
-// Terminals are recorded under their kind instead of a language.
+// Terminals and the agent are recorded under their kind instead of a language.
 function LanguageName({ id }: { id: string }) {
   const known = isProjectKind(id);
   return (
@@ -47,7 +47,9 @@ function LanguageName({ id }: { id: string }) {
       ) : (
         <SquareTerminal className="size-4 shrink-0 text-primary" aria-hidden />
       )}
-      <span className="truncate">{known ? labelOf(id) : "Terminal"}</span>
+      <span className="truncate">
+        {known ? labelOf(id) : id === "agent" ? "Agent" : "Terminal"}
+      </span>
     </span>
   );
 }
