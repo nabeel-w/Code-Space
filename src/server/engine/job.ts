@@ -6,10 +6,16 @@ import { EngineError, type RunRequest, type RunResult } from "./types";
 /** The unprivileged account created by scripts/build-snapshot.mjs. */
 export const RUNNER = { uid: 2000, gid: 2000 };
 
+/** Hides the rest of the microVM from user code. From sandbox/jail. */
+export const JAIL = "/opt/jail/jail.sh";
+
 export type Job = {
   dir: string;
   path: string;
+  /** Owner of the files. Unset in tests, which run outside a sandbox. */
   user?: { uid: number; gid: number };
+  /** The script that starts programs in a jail. Unset in tests. */
+  jail?: string;
   files: Record<string, string>;
   env: Record<string, string>;
   outputBytes: number;
@@ -23,6 +29,7 @@ export function createJob({ language, code, stdin, args, env }: RunRequest): Job
     dir: "/work",
     path: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
     user: RUNNER,
+    jail: JAIL,
     files: { [file]: code },
     env,
     outputBytes: LIMITS.outputBytes,

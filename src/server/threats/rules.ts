@@ -5,6 +5,8 @@ export type Category =
   | "credential-access"
   | "destructive"
   | "sandbox-escape"
+  | "snooping"
+  | "download"
   | "obfuscation";
 
 export type Rule = {
@@ -23,6 +25,8 @@ export type Rule = {
 
 const LOOP = String.raw`(?:while\s*\(?\s*(?:1|true)\b\s*\)?|for\s*\(\s*;\s*;\s*\)|\bloop\s*\{|\bfor\s*\{)`;
 const FORK = String.raw`(?:os\.|pcntl_|unistd::)?fork`;
+/** Where a shell command can start, also inside a quoted string. */
+const COMMAND = String.raw`(?:^|[;&|({"'\x60]|\bsudo\b|\$\()[ \t]*`;
 const ROOT = String.raw`["'\x60]?\/(?:\*|["'\x60\s;)]|$)`;
 
 export const RULES: Rule[] = [
@@ -93,13 +97,6 @@ export const RULES: Rule[] = [
       /\bdup2\s*\(|pty\.spawn|(?:exec|spawn|popen|proc_open|system|Command(?:::new)?|run|call)\s*\(\s*\[?\s*["'](?:\/usr)?(?:\/bin\/)?(?:ba|z|da)?sh\b/i,
     ],
   },
-  {
-    id: "download-and-run",
-    category: "remote-access",
-    title: "Downloads a script and runs it",
-    score: 60,
-    patterns: [/\b(?:curl|wget)\b[^\n;]{0,200}\|\s*(?:sudo\s+)?(?:ba|z|da)?sh\b/i],
-  },
 
   // Credential access
   {
@@ -134,12 +131,68 @@ export const RULES: Rule[] = [
     score: 100,
     patterns: [/VERCEL_OIDC_TOKEN|AWS_SECRET_ACCESS_KEY|BETTER_AUTH_SECRET/],
   },
+
+  // Snooping. Each program has its own folder, and has no business outside it.
   {
-    id: "account-list",
-    category: "credential-access",
-    title: "Reads the system account list",
-    score: 30,
-    patterns: [/\/etc\/passwd\b/],
+    id: "system-files",
+    category: "snooping",
+    title: "Looks at system files",
+    score: 100,
+    patterns: [
+      /(?<!\w)(?:\/etc\/(?:passwd|group|hosts|hostname|resolv\.conf|os-release|machine-id|environment|fstab|crontab|cron\.|ssh|ssl\/private|network|netplan)|\/proc\/(?:self|thread-self|net|sys|mounts|cmdline|version|cpuinfo|meminfo|modules|partitions|\d|[*$%{])|\/sys\/(?:class|block|bus|dev|devices|firmware|fs|kernel|module)\b|\/var\/(?:log|lib|run|spool|mail|backups)\b)/,
+    ],
+  },
+  {
+    id: "other-folders",
+    category: "snooping",
+    title: "Looks outside its own folder",
+    score: 100,
+    patterns: [
+      new RegExp(
+        [
+          // ls -la /, find / -name x, cd /home/someone
+          String.raw`${COMMAND}(?:ls|ll|dir|tree|find|du|cd|cat|head|tail|less|more|cp|grep)[ \t]+(?:-{1,2}[\w-]{1,20}[ \t]+){0,5}["']?\/(?:(?:home|root|boot|vercel|srv|mnt|media)\b|\*|["'\x60;|&)\s]|$)`,
+          // os.listdir("/"), fs.readdirSync("/home"), new File("/root/x")
+          String.raw`(?:listdir|scandir|walk|readdir(?:Sync)?|readFile(?:Sync)?|opendir|open|glob|iglob|chdir|Path|File|ReadDir|WalkDir|read_dir|Dir\.\w{1,10}|Path\.of|Paths\.get)[ \t]{0,3}[( ][ \t]{0,3}["'\x60]\/(?:(?:home|root|boot|vercel|srv|mnt|media)\b|\*|["'\x60])`,
+        ].join("|"),
+        "m",
+      ),
+    ],
+  },
+  {
+    id: "network-details",
+    category: "snooping",
+    title: "Inspects the network",
+    score: 100,
+    patterns: [
+      new RegExp(
+        [
+          String.raw`${COMMAND}(?:ifconfig|netstat|nmap|traceroute|tcpdump|resolvectl|arp|ss[ \t]+-\w|route[ \t]+-n|hostname[ \t]+-[iI]|ip[ \t]+(?:-\w{1,8}[ \t]+){0,3}(?:a|addr|link|route|neigh)\b)`,
+          String.raw`\bnetworkInterfaces\s*\(|\bgetifaddrs\b|\bif_nameindex\b|\bnet\.Interface(?:s|Addrs)\s*\(|\bNetworkInterface\.get|\bnet_get_interfaces\b|\bip_address_list\b|\bpsutil\.net_|\bgethostbyname\s*\(\s*(?:socket\.)?gethostname`,
+        ].join("|"),
+        "m",
+      ),
+    ],
+  },
+
+  // Download
+  {
+    id: "download",
+    category: "download",
+    title: "Downloads files or packages",
+    score: 100,
+    patterns: [
+      new RegExp(
+        [
+          String.raw`${COMMAND}(?:curl|wget|aria2c)[ \t][^\n;|]{0,200}?(?:(?:https?|ftp):\/\/|\w\.[a-z]{2,})`,
+          String.raw`${COMMAND}(?:apt|apt-get|apk|yum|dnf|brew|snap|npm|pnpm|yarn|pip3?|gem|cargo)[ \t]+(?:-{1,2}[\w-]{1,20}[ \t]+){0,4}(?:install|add|i)[ \t]+[\w@.-]`,
+          String.raw`${COMMAND}go[ \t]+(?:get|install)[ \t]+[\w-]{1,60}[./]`,
+          String.raw`${COMMAND}(?:npx|git[ \t]+clone|scp|sftp|rsync)[ \t]+[\w@.-]`,
+          String.raw`-m[ \t]+pip[ \t]+install\b|\burlretrieve\s*\(`,
+        ].join("|"),
+        "m",
+      ),
+    ],
   },
 
   // Destructive

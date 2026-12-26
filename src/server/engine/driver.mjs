@@ -1,13 +1,14 @@
 // Runs inside the sandbox, as root, and is uploaded with every run.
 //
-// It starts the user's program as an unprivileged user, enforces the time and
-// output limits, and prints one JSON result. The program runs under a different
-// user, so it cannot read or write this process or its output.
+// It starts the user's program in a jail (sandbox/jail/jail.sh), enforces the time and
+// output limits, and prints one JSON result. The program runs under a different user
+// and cannot see this process.
 //
 // Usage: node driver.mjs job.json
 
 import { spawn } from "node:child_process";
 import { chownSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { constants } from "node:os";
 import { join } from "node:path";
 
 const job = JSON.parse(readFileSync(process.argv[2], "utf8"));
@@ -31,6 +32,8 @@ for (const [name, content] of Object.entries(job.files)) {
 }
 if (job.user) chownSync(job.dir, job.user.uid, job.user.gid);
 
+const SIGNALS = new Map(Object.entries(constants.signals).map(([name, number]) => [number, name]));
+
 function runStage({ command, timeoutMs, stdin = "" }) {
   return new Promise((resolve) => {
     const started = process.hrtime.bigint();
@@ -38,11 +41,15 @@ function runStage({ command, timeoutMs, stdin = "" }) {
     let remaining = job.outputBytes;
     let stoppedBy = null;
 
-    const child = spawn("bash", ["-c", WRAPPER, "bash", ...command], {
+    const env = { ...job.env, PATH: job.path, HOME: job.dir, TMPDIR: job.dir, LANG: "C.UTF-8" };
+    // The jail starts as root, so it gets the user's variables as arguments and not as
+    // its own environment. It applies them after it has dropped root.
+    const jailed = Object.entries(env).map(([name, value]) => `${name}=${value}`);
+    const program = job.jail ? [job.jail, "run", job.dir, ...jailed, ...command] : command;
+    const child = spawn("bash", ["-c", WRAPPER, "bash", ...program], {
       cwd: job.dir,
-      env: { ...job.env, PATH: job.path, HOME: job.dir, TMPDIR: job.dir, LANG: "C.UTF-8" },
+      env: job.jail ? { PATH: job.path } : env,
       detached: true, // Own process group, so background children die with it.
-      ...job.user,
     });
 
     const kill = (reason) => {
@@ -80,7 +87,10 @@ function runStage({ command, timeoutMs, stdin = "" }) {
       chunks.stderr.push(Buffer.from(error.message));
       finish(127, null);
     });
-    child.on("exit", (code, signal) => {
+    child.on("exit", (exitCode, exitSignal) => {
+      // The jail reports a program that was killed the way shells do, as 128 + signal.
+      const killedBy = job.jail && SIGNALS.get(exitCode - 128);
+      const [code, signal] = killedBy ? [null, killedBy] : [exitCode, exitSignal];
       kill(null); // Children left in the background would keep the pipes open.
       const pipes = [child.stdout, child.stderr];
       let settled = false;

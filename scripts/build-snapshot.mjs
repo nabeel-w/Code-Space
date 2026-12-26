@@ -14,10 +14,24 @@ import { TEMPLATES } from "../src/lib/templates.ts";
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 const region = process.env.SANDBOX_REGION || "fra1";
 
-// Same id as RUNNER in src/server/engine/job.ts. No password, no sudo, no login shell.
-const CREATE_RUNNER = [
-  "Creating the runner account",
-  "useradd --uid 2000 --no-create-home --shell /usr/sbin/nologin runner",
+const read = (path) => readFileSync(path, "utf8");
+
+const JAIL_FILES = globSync("sandbox/jail/**/*", { withFileTypes: true })
+  .filter((entry) => entry.isFile())
+  .map((entry) => `${entry.parentPath}/${entry.name}`)
+  .map((path) => [path.replace("sandbox/", "/opt/"), read(path)]);
+
+const JAIL_STEPS = [
+  // Same id as RUNNER in src/server/engine/job.ts. No password, no sudo, no login shell.
+  [
+    "Creating the runner account",
+    "useradd --uid 2000 --no-create-home --shell /usr/sbin/nologin runner",
+  ],
+  [
+    "Installing the jail",
+    `apt-get update && apt-get install -y --no-install-recommends bubblewrap &&
+     chown -R root:root /opt/jail && chmod -R go-w /opt/jail && chmod 755 /opt/jail/*.sh`,
+  ],
 ];
 
 const PACKAGES = [
@@ -35,13 +49,11 @@ const PACKAGES = [
 
 const runImage = {
   variable: "SANDBOX_SNAPSHOT_ID",
-  dir: "/opt/terminal",
   files: ["package.json", "server.mjs", "bashrc"].map((name) => [
-    name,
-    readFileSync(`sandbox/terminal/${name}`, "utf8"),
+    `/opt/terminal/${name}`,
+    read(`sandbox/terminal/${name}`),
   ]),
   steps: [
-    ["Updating package lists", "apt-get update"],
     [
       "Installing toolchains",
       `DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ${PACKAGES.join(" ")}`,
@@ -51,7 +63,6 @@ const runImage = {
       "npm install --prefix /opt/toolchain --no-fund --no-audit typescript@7 @types/node@26 && " +
         "ln -s /opt/toolchain/node_modules/.bin/tsc /usr/local/bin/tsc",
     ],
-    CREATE_RUNNER,
     // Go compiles its standard library on first use, which would take most of the time limit.
     // The runner may write to this cache: a microVM is used once, so nothing carries over.
     [
@@ -86,22 +97,23 @@ const byProject = Object.values(
 
 const previewImage = {
   variable: "SANDBOX_PREVIEW_SNAPSHOT_ID",
-  dir: "/srv",
   files: [
     ...globSync("sandbox/{web,next}/**/*", { withFileTypes: true })
       .filter((entry) => entry.isFile())
       .map((entry) => `${entry.parentPath}/${entry.name}`)
-      .map((path) => [path.replace(/^.*?sandbox\//, ""), readFileSync(path, "utf8")]),
+      .map((path) => [path.replace("sandbox/", "/srv/"), read(path)]),
     ...["web", "next"].map((project) => [
-      `${project}/public/console.js`,
-      readFileSync("sandbox/console.js", "utf8"),
+      `/srv/${project}/public/console.js`,
+      read("sandbox/console.js"),
     ]),
     ...TEMPLATES.flatMap((template) =>
-      Object.entries(template.files).map(([path, code]) => [`${template.project}/${path}`, code]),
+      Object.entries(template.files).map(([path, code]) => [
+        `/srv/${template.project}/${path}`,
+        code,
+      ]),
     ),
   ],
   steps: [
-    CREATE_RUNNER,
     [
       "Installing the projects",
       byProject
@@ -118,7 +130,7 @@ const previewImage = {
   ],
 };
 
-async function build({ variable, dir, files, steps }) {
+async function build({ variable, files, steps }) {
   const sandbox = await Sandbox.create({
     image: "vercel/sandbox/node:26",
     region,
@@ -131,9 +143,11 @@ async function build({ variable, dir, files, steps }) {
     sandbox.runCommand({ cmd: "bash", args: ["-euo", "pipefail", "-c", script], sudo: true });
 
   try {
-    await run(`install -d -o ubuntu -g ubuntu ${dir}`);
-    await sandbox.writeFiles(files.map(([path, content]) => ({ path: `${dir}/${path}`, content })));
-    for (const [label, script] of steps) {
+    const allFiles = [...JAIL_FILES, ...files].map(([path, content]) => ({ path, content }));
+    const folders = new Set(allFiles.map(({ path }) => path.split("/").slice(0, 3).join("/")));
+    await run(`install -d -o ubuntu -g ubuntu ${[...folders].join(" ")}`);
+    await sandbox.writeFiles(allFiles);
+    for (const [label, script] of [...JAIL_STEPS, ...steps]) {
       console.error(`${label}…`);
       const result = await run(script);
       if (result.exitCode !== 0) {

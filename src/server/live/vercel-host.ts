@@ -5,7 +5,7 @@ import { Sandbox } from "@vercel/sandbox";
 import type { LiveKind } from "@/db/schema";
 import { env } from "@/env";
 import { getTemplate, type TemplateId } from "@/lib/templates";
-import { RUNNER } from "../engine/job";
+import { JAIL, RUNNER } from "../engine/job";
 import { EngineError } from "../engine/types";
 import type { Launch, LiveHost, ProjectFiles } from "./host";
 import { LIVE_LIMITS, READY_MS } from "./limits";
@@ -92,7 +92,7 @@ export const vercelLiveHost: LiveHost = {
         tags: { app: "code-space", kind: launch.kind },
       });
       // Vercel keeps command arguments, so the user's variables travel in a file instead.
-      const config = { ...serverFor(launch), user: RUNNER, cpuSeconds, port: PORT };
+      const config = { ...serverFor(launch), user: RUNNER, jail: JAIL, cpuSeconds, port: PORT };
       await sandbox.writeFiles([
         ...(launch.kind === "preview" ? toWrites(launch.template, launch.files) : []),
         { path: `${DIR}/guard.mjs`, content: await loadGuard(), mode: 0o600 },
