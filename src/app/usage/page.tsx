@@ -22,7 +22,7 @@ import { isProjectKind, labelOf } from "@/lib/project";
 import { currentUser } from "@/server/auth";
 import { getUsage, USAGE_DAYS } from "@/server/usage";
 
-export const metadata: Metadata = { title: "Usage" };
+export const metadata: Metadata = { title: "Usage", robots: { index: false } };
 
 const STATUS_LABEL: Record<RecordedStatus, string> = {
   success: "Succeeded",

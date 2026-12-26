@@ -34,6 +34,10 @@ Notable changes to this project are recorded here. The format follows [Keep a Ch
 - Logos for every language, framework and file type (#6)
 - Unsaved work is kept on your device until you save it or sign out (#6)
 - Security headers, including a content security policy that limits frames and connections to the sandboxes (#6)
+- Landing page with a demo terminal that runs the real threat engine, and a 3D animation of what happens during a run (#6)
+- A page for every language and framework, with an example that can be opened in the workspace (#6)
+- Search and sharing data for the public pages: descriptions, structured data, sitemap, social cards, and `llms.txt` for AI assistants (#6)
+- README with artwork, screenshots and diagrams (#6)
 
 ### Changed
 
@@ -44,6 +48,7 @@ Notable changes to this project are recorded here. The format follows [Keep a Ch
 ### Fixed
 
 - Submitted code ran on the web server itself, with its environment, files and network, and with no time limit (#9)
+- The terminal kept saying "Connected" after its connection had died, and lost what was typed. It now notices within seconds, reconnects, and sends the lost input once (#23)
 - Any signed-in user could edit or delete another user's code (#8)
 - Signing out did not end access to the code routes, and tokens effectively never expired (#8)
 

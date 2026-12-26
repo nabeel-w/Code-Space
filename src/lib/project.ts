@@ -12,10 +12,11 @@ export const isTemplate = (kind: ProjectKind): kind is TemplateId =>
 export const isProjectKind = (value: unknown): value is ProjectKind =>
   [...LANGUAGE_IDS, ...TEMPLATE_IDS].some((id) => id === value);
 
-export function starterFiles(kind: ProjectKind): ProjectFiles {
+/** The files of a new project. `code` replaces the starter of a single-file program. */
+export function starterFiles(kind: ProjectKind, code?: string): ProjectFiles {
   if (isTemplate(kind)) return { ...getTemplate(kind).files };
   const { file, starter } = getLanguage(kind);
-  return { [file]: starter };
+  return { [file]: code ?? starter };
 }
 
 export const labelOf = (kind: ProjectKind): string =>
@@ -29,9 +30,9 @@ export type SavedProject = {
   files: ProjectFiles;
 };
 
-export const newProject = (kind: ProjectKind): SavedProject => ({
+export const newProject = (kind: ProjectKind, code?: string): SavedProject => ({
   id: null,
   kind,
   title: "Untitled",
-  files: starterFiles(kind),
+  files: starterFiles(kind, code),
 });

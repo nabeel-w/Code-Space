@@ -18,6 +18,7 @@ import {
   siTanstack,
   siTypescript,
 } from "simple-icons";
+import { LANGUAGES } from "@/lib/languages";
 import type { ProjectKind } from "@/lib/project";
 
 /** A logo's outline and a color that is readable on the dark background. */
@@ -40,12 +41,13 @@ const KINDS: Record<ProjectKind, Logo> = {
   nextjs: [siNextdotjs.path, "#ffffff"],
 };
 
+const extension = (path: string) => path.split(".").pop()!;
+
 /** By file extension. TSX and JSX are both React, in the color of their language. */
 const FILES: Record<string, Logo> = {
+  ...Object.fromEntries(LANGUAGES.map(({ id, file }) => [extension(file), KINDS[id]])),
   tsx: [siReact.path, "#4b9ce8"],
   jsx: [siReact.path, "#f7df1e"],
-  ts: KINDS.typescript,
-  js: KINDS.javascript,
   css: [siCss.path, "#b48be8"],
   json: [siJson.path, "#e8c547"],
   svg: [siSvg.path, "#ffb13b"],
@@ -66,7 +68,7 @@ export const KindIcon = ({ kind, className = "size-4" }: Props & { kind: Project
 );
 
 export function FileIcon({ path, className = "size-3.5" }: Props & { path: string }) {
-  const logo = FILES[path.split(".").pop()!];
+  const logo = FILES[extension(path)];
   return logo ? (
     <Icon logo={logo} className={`shrink-0 ${className}`} />
   ) : (
