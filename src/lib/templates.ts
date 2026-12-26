@@ -190,3 +190,20 @@ export const TEMPLATE_IDS = TEMPLATES.map((template) => template.id) as [
 export function getTemplate(id: TemplateId): Template {
   return TEMPLATES.find((template) => template.id === id)!;
 }
+
+const EXTENSION = /\.(?:tsx?|jsx?|css|json|svg)$/;
+// Letters, digits and the characters Next.js uses in route folders. No leading dots, so never "..".
+const SEGMENT = /^[A-Za-z0-9_@([][A-Za-z0-9_\-.()[\]]{0,63}$/;
+
+/** Source files only: configuration and node_modules stay as they are in the image. */
+export function isEditablePath(template: TemplateId, path: string): boolean {
+  const root = getTemplate(template).project === "web" ? "src" : "app";
+  const [first, ...rest] = path.split("/");
+  return (
+    first === root &&
+    rest.length > 0 &&
+    rest.length <= 8 &&
+    rest.every((segment) => SEGMENT.test(segment)) &&
+    EXTENSION.test(path)
+  );
+}

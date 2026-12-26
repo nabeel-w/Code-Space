@@ -12,7 +12,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { LanguageId } from "@/lib/languages";
+import type { ProjectKind } from "@/lib/project";
 import type { TemplateId } from "@/lib/templates";
 import type { RunStatus } from "@/server/engine/types";
 import type { Finding, Verdict } from "@/server/threats/analyze";
@@ -126,7 +126,7 @@ export const snippet = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
-    language: text("language").$type<LanguageId | TemplateId>().notNull(),
+    language: text("language").$type<ProjectKind>().notNull(),
     /** The files, encrypted. Read and write it through src/server/snippets.ts. */
     content: text("content").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),

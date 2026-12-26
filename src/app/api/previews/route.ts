@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { TEMPLATE_IDS } from "@/lib/templates";
+import { isEditablePath, TEMPLATE_IDS } from "@/lib/templates";
 import { readJson, withUser } from "@/server/api";
-import { isEditablePath, previewFiles } from "@/server/live/files";
+import { previewFiles } from "@/server/live/files";
 import { start } from "@/server/live/start";
 import { store } from "@/server/store";
 import { variablesFor } from "@/server/variables";

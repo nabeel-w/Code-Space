@@ -3,10 +3,10 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/db";
 import { liveSandbox, run } from "@/db/schema";
 import { createTestDatabase, createTestUser } from "@/db/testing";
-import { TEMPLATES } from "@/lib/templates";
+import { isEditablePath, TEMPLATES } from "@/lib/templates";
 import { EngineError } from "../engine/types";
 import { analyzeFiles } from "../threats/analyze";
-import { isEditablePath, previewFiles } from "./files";
+import { previewFiles } from "./files";
 import type { LiveHost, ProjectFiles } from "./host";
 import { FILE_LIMITS, LIVE_LIMITS } from "./limits";
 import {
