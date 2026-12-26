@@ -38,10 +38,10 @@ Running code needs a [Vercel](https://vercel.com) account. The free Hobby plan i
 ```bash
 pnpm dlx vercel link        # connect the folder to a Vercel project
 pnpm dlx vercel env pull    # adds a sandbox token to .env.local, valid for 12 hours
-pnpm sandbox:snapshot       # installs the compilers once and prints a snapshot ID
+pnpm sandbox:snapshot       # builds the two sandbox images and prints their IDs
 ```
 
-Put the printed `SANDBOX_SNAPSHOT_ID` in `.env.local`.
+Put the printed `SANDBOX_SNAPSHOT_ID` and `SANDBOX_PREVIEW_SNAPSHOT_ID` in `.env.local`.
 
 ## Languages
 
@@ -50,7 +50,7 @@ JavaScript, TypeScript, Python, C, C++, PHP, Go, Rust, Java, Ruby and Bash.
 To add one:
 
 1. Add an entry to `src/lib/languages.ts`.
-2. Add its toolchain to `scripts/build-snapshot.mjs`, run `pnpm sandbox:snapshot`, and update `SANDBOX_SNAPSHOT_ID`.
+2. Add its toolchain to `scripts/build-snapshot.mjs`, run `pnpm sandbox:snapshot run`, and update `SANDBOX_SNAPSHOT_ID`.
 3. Run `pnpm test:sandbox`. Every registered language has to run its starter code.
 
 ## How code runs
@@ -62,6 +62,23 @@ To add one:
 5. The microVM is destroyed. Nothing is reused between runs.
 
 The microVM is the security boundary. The app's own secrets are never sent to it.
+
+### Live previews
+
+A preview runs a real dev server in its own microVM, and the page shows it in an iframe. Edits hot reload in about a second.
+
+| Template         | Runs on                            |
+| ---------------- | ---------------------------------- |
+| React            | Vite                               |
+| React + TanStack | Vite, TanStack Router and Query    |
+| Next.js          | App Router, with server components |
+
+- The packages are part of the image, so previews also have no outbound network access.
+- Users can change files under `src/` (or `app/` for Next.js), but not the configuration.
+- Each preview has its own `vercel.run` address, so its code cannot reach the app's page or cookies. Anyone who has the address can open it while it runs.
+- A preview ends 3 minutes after its page closes, or after 10 minutes. Each user can have one.
+
+The templates are in `src/lib/templates.ts`, and the projects around them are in `sandbox/`. After changing a project, run `pnpm sandbox:snapshot preview`.
 
 ### Threat engine
 
@@ -101,7 +118,7 @@ Credits reset at midnight UTC. All limits can be changed with environment variab
 | `pnpm test`             | Run unit tests                                              |
 | `pnpm format`           | Format with Prettier                                        |
 | `pnpm test:sandbox`     | Run the engine tests in real sandboxes. Uses plan allowance |
-| `pnpm sandbox:snapshot` | Build the sandbox image                                     |
+| `pnpm sandbox:snapshot` | Build the sandbox images                                    |
 | `pnpm db:generate`      | Create a migration after changing the schema                |
 | `pnpm db:migrate`       | Apply migrations                                            |
 
@@ -109,20 +126,24 @@ Credits reset at midnight UTC. All limits can be changed with environment variab
 
 All routes use the session cookie set at sign-in. Errors are returned as `{ "error": "message" }`.
 
-| Route                      | What it does                                                        |
-| -------------------------- | ------------------------------------------------------------------- |
-| `POST /api/auth/*`         | Sign up, sign in and sign out                                       |
-| `POST /api/run`            | Run code. Body: `language`, `code`, and optional `stdin` and `args` |
-| `GET /api/usage`           | Your credits, totals and recent runs                                |
-| `GET /api/snippets`        | List your snippets, without the code                                |
-| `POST /api/snippets`       | Save a snippet                                                      |
-| `GET /api/snippets/:id`    | Read one of your snippets                                           |
-| `PATCH /api/snippets/:id`  | Change its title, language or code                                  |
-| `DELETE /api/snippets/:id` | Delete it                                                           |
+| Route                              | What it does                                                          |
+| ---------------------------------- | --------------------------------------------------------------------- |
+| `POST /api/auth/*`                 | Sign up, sign in and sign out                                         |
+| `POST /api/run`                    | Run code. Body: `language`, `code`, and optional `stdin` and `args`   |
+| `POST /api/previews`               | Start a preview. Body: `template` and `files`, a map of paths to code |
+| `PATCH /api/previews/:id`          | Update files in a running preview                                     |
+| `POST /api/previews/:id/heartbeat` | Keep it running. Send one a minute                                    |
+| `DELETE /api/previews/:id`         | Stop it                                                               |
+| `GET /api/usage`                   | Your credits, totals and recent runs                                  |
+| `GET /api/snippets`                | List your snippets, without the code                                  |
+| `POST /api/snippets`               | Save a snippet                                                        |
+| `GET /api/snippets/:id`            | Read one of your snippets                                             |
+| `PATCH /api/snippets/:id`          | Change its title, language or code                                    |
+| `DELETE /api/snippets/:id`         | Delete it                                                             |
 
 ## Contributing
 
-`main` is protected: every change goes through a reviewed pull request, and CI must pass.
+`main` is protected: every change goes through a pull request, and CI must pass.
 
 1. Create a branch and make your change.
 2. Add a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md). CI checks for this when app code changes.

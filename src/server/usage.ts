@@ -54,6 +54,7 @@ export async function getUsage(
         status: run.status,
         verdict: run.verdict,
         durationMs: run.durationMs,
+        sandboxMs: run.sandboxMs,
         createdAt: run.createdAt,
       })
       .from(run)

@@ -17,6 +17,7 @@ import { db } from "@/db";
 import type { RecordedStatus } from "@/db/schema";
 import { env } from "@/env";
 import { LANGUAGES } from "@/lib/languages";
+import { TEMPLATES } from "@/lib/templates";
 import { currentUser } from "@/server/auth";
 import { getUsage, USAGE_DAYS } from "@/server/usage";
 
@@ -33,7 +34,12 @@ const STATUS_LABEL: Record<RecordedStatus, string> = {
   running: "Not finished",
 };
 
-const languageLabel = (id: string) => LANGUAGES.find((entry) => entry.id === id)?.label ?? id;
+// Previews are recorded under their template instead of a language.
+const languageLabel = (id: string) =>
+  [...LANGUAGES, ...TEMPLATES].find((entry) => entry.id === id)?.label ?? id;
+
+const formatMs = (ms: number | null) =>
+  ms === null ? "–" : ms < 10_000 ? `${ms} ms` : `${Math.round(ms / 1000)} s`;
 
 function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
@@ -173,7 +179,7 @@ export default async function UsagePage() {
                         )}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
-                        {entry.durationMs === null ? "–" : `${entry.durationMs} ms`}
+                        {formatMs(entry.kind === "preview" ? entry.sandboxMs : entry.durationMs)}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
                         {entry.createdAt.toISOString().slice(0, 16).replace("T", " ")}

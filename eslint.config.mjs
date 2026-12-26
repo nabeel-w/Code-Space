@@ -7,6 +7,8 @@ const eslintConfig = defineConfig([
   ...nextTs,
   // Override default ignores of eslint-config-next.
   globalIgnores([
+    // Projects that only run inside a sandbox.
+    "sandbox/**",
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",

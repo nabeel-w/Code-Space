@@ -2,6 +2,7 @@ import "server-only";
 import type { z } from "zod";
 import { auth, currentUser } from "./auth";
 import type { Denial } from "./quota";
+import type { Finding } from "./threats/analyze";
 
 type User = NonNullable<Awaited<ReturnType<typeof currentUser>>>;
 
@@ -37,6 +38,9 @@ export function denied(denial: Denial): ApiError {
     { "Retry-After": String(denial.retryAfter) },
   );
 }
+
+export const blocked = (findings: Finding[]) =>
+  new ApiError(422, "This code was blocked because it looks harmful.", { findings });
 
 /**
  * Wraps a route handler: requires a signed-in user, rejects cross-site writes,

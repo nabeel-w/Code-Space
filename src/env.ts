@@ -9,7 +9,9 @@ const schema = z.object({
   BETTER_AUTH_SECRET: z.string().min(32, "must be at least 32 characters"),
   /** Snapshot with the compilers installed. Created by `pnpm sandbox:snapshot`. */
   SANDBOX_SNAPSHOT_ID: z.string().optional(),
-  /** Must be the region the snapshot was created in. */
+  /** Snapshot with the preview projects installed. Created by the same script. */
+  SANDBOX_PREVIEW_SNAPSHOT_ID: z.string().optional(),
+  /** Must be the region the snapshots were created in. */
   SANDBOX_REGION: z.string().default("fra1"),
   /** Allowance per user, reset at midnight UTC. A snippet costs 1, a preview 10. */
   DAILY_CREDITS: z.coerce.number().int().min(0).default(50),
