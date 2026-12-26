@@ -11,7 +11,17 @@ import { Sandbox } from "@vercel/sandbox";
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 const region = process.env.SANDBOX_REGION || "fra1";
 
-const PACKAGES = ["python3", "gcc", "g++", "libc6-dev", "php-cli"];
+const PACKAGES = [
+  "python3",
+  "gcc",
+  "g++",
+  "libc6-dev",
+  "php-cli",
+  "golang-go",
+  "rustc",
+  "ruby",
+  "default-jdk-headless",
+];
 
 const STEPS = [
   ["Updating package lists", "apt-get update"],
@@ -19,10 +29,22 @@ const STEPS = [
     "Installing toolchains",
     `DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ${PACKAGES.join(" ")}`,
   ],
+  [
+    "Installing TypeScript",
+    "npm install --prefix /opt/toolchain --no-fund --no-audit typescript@7 @types/node@26 && " +
+      "ln -s /opt/toolchain/node_modules/.bin/tsc /usr/local/bin/tsc",
+  ],
   // Same id as RUNNER in src/server/engine/job.ts. No password, no sudo, no login shell.
   [
     "Creating the runner account",
     "useradd --uid 2000 --no-create-home --shell /usr/sbin/nologin runner",
+  ],
+  // Go compiles its standard library on first use, which would take most of the time limit.
+  // The runner may write to this cache: a microVM is used once, so nothing carries over.
+  [
+    "Warming the Go build cache",
+    "export GOCACHE=/opt/go-cache && go build std && chown -R runner:runner $GOCACHE && " +
+      'echo "GOCACHE=$GOCACHE" >> "$(go env GOROOT)/go.env"',
   ],
   ["Cleaning up", "apt-get clean && rm -rf /var/lib/apt/lists/*"],
 ];

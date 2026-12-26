@@ -13,10 +13,12 @@ import { join } from "node:path";
 const job = JSON.parse(readFileSync(process.argv[2], "utf8"));
 
 // Applied by a shell just before the program replaces it. The process limit
-// contains fork bombs, and the program is the first thing killed if memory runs out.
+// contains fork bombs. The program also gets a lower priority than this driver, so it
+// cannot delay the timer, and is the first thing killed if memory runs out.
 const WRAPPER = `
 { ulimit -c 0 -n 256 -f 65536; } 2>/dev/null
 ${job.user ? "ulimit -u 256" : ""}
+renice -n 10 $$ >/dev/null 2>&1
 { echo 1000 > /proc/self/oom_score_adj; } 2>/dev/null
 exec "$@"
 `;

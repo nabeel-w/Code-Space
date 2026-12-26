@@ -43,6 +43,16 @@ pnpm sandbox:snapshot       # installs the compilers once and prints a snapshot 
 
 Put the printed `SANDBOX_SNAPSHOT_ID` in `.env.local`.
 
+## Languages
+
+JavaScript, TypeScript, Python, C, C++, PHP, Go, Rust, Java, Ruby and Bash.
+
+To add one:
+
+1. Add an entry to `src/lib/languages.ts`.
+2. Add its toolchain to `scripts/build-snapshot.mjs`, run `pnpm sandbox:snapshot`, and update `SANDBOX_SNAPSHOT_ID`.
+3. Run `pnpm test:sandbox`. Every registered language has to run its starter code.
+
 ## How code runs
 
 1. The app checks the request and starts a new microVM from the snapshot, with all outbound network access off.

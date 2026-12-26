@@ -25,6 +25,14 @@ describe.concurrent("languages", () => {
     expect(result.stderr).toContain("main.c");
   });
 
+  it("reports TypeScript type errors, and supports enums", async () => {
+    expect(await run("typescript", 'const n: number = "x";')).toMatchObject({
+      status: "compile_error",
+      stdout: expect.stringContaining("TS2322"),
+    });
+    expect((await run("typescript", "enum E { A = 7 } console.log(E.A)")).stdout).toBe("7\n");
+  });
+
   it("passes stdin and arguments", async () => {
     const code = "import sys\nprint(sys.stdin.read().strip(), sys.argv[1:])";
     expect((await run("python", code, "hi\n", ["$(id)"])).stdout).toBe("hi ['$(id)']\n");

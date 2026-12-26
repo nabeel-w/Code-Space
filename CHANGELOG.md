@@ -15,6 +15,7 @@ Notable changes to this project are recorded here. The format follows [Keep a Ch
 - Accounts with email and password, using httpOnly cookie sessions stored in Postgres (#8)
 - Snippets API, where every query is limited to the owner (#8)
 - Code runs in a fresh Vercel Sandbox microVM with no network, as an unprivileged user, with time, output and process limits (#9)
+- TypeScript with type checking, Go, Rust, Java, Ruby and Bash, alongside JavaScript, Python, C, C++ and PHP (#3)
 - `POST /api/run`, which reports compile errors, runtime errors, timeouts and output limits separately (#9)
 - Standard input and program arguments (#9)
 

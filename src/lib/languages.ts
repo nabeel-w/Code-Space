@@ -1,4 +1,4 @@
-/** A program and its arguments. `$ARGS` is replaced by the user's arguments. */
+/** A program and its arguments. The user's own arguments are added to `run`. */
 type Command = readonly [string, ...string[]];
 
 export type Language = {
@@ -22,6 +22,22 @@ export const LANGUAGES = [
     file: "main.js",
     run: ["node", "main.js"],
     starter: 'console.log("Hello, world!");\n',
+  },
+  {
+    id: "typescript",
+    label: "TypeScript",
+    file: "main.ts",
+    // Type errors stop the run, as they would in a strict project.
+    compile: [
+      "tsc",
+      ...["--strict", "--noEmitOnError", "--pretty", "false"],
+      ...["--target", "es2024", "--module", "nodenext", "--moduleDetection", "force"],
+      ...["--typeRoots", "/opt/toolchain/node_modules/@types", "--types", "node"],
+      ...["--outDir", "out", "main.ts"],
+    ],
+    run: ["node", "out/main.js"],
+    starter:
+      'const greet = (name: string): string => `Hello, ${name}!`;\n\nconsole.log(greet("world"));\n',
   },
   {
     id: "python",
@@ -53,6 +69,45 @@ export const LANGUAGES = [
     file: "main.php",
     run: ["php", "main.php"],
     starter: '<?php\n\necho "Hello, world!\\n";\n',
+  },
+  {
+    id: "go",
+    label: "Go",
+    file: "main.go",
+    compile: ["go", "build", "-o", "main", "main.go"],
+    run: ["./main"],
+    starter: 'package main\n\nimport "fmt"\n\nfunc main() {\n\tfmt.Println("Hello, world!")\n}\n',
+  },
+  {
+    id: "rust",
+    label: "Rust",
+    file: "main.rs",
+    compile: ["rustc", "--edition", "2024", "-C", "opt-level=1", "main.rs"],
+    run: ["./main"],
+    starter: 'fn main() {\n    println!("Hello, world!");\n}\n',
+  },
+  {
+    id: "java",
+    label: "Java",
+    file: "Main.java",
+    compile: ["javac", "Main.java"],
+    run: ["java", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "Main"],
+    starter:
+      'public class Main {\n  public static void main(String[] args) {\n    System.out.println("Hello, world!");\n  }\n}\n',
+  },
+  {
+    id: "ruby",
+    label: "Ruby",
+    file: "main.rb",
+    run: ["ruby", "main.rb"],
+    starter: 'puts "Hello, world!"\n',
+  },
+  {
+    id: "bash",
+    label: "Bash",
+    file: "main.sh",
+    run: ["bash", "main.sh"],
+    starter: 'echo "Hello, world!"\n',
   },
 ] as const satisfies readonly Language[];
 
