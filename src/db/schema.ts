@@ -1,4 +1,4 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
@@ -8,8 +8,10 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { TemplateId } from "@/lib/templates";
 import type { RunStatus } from "@/server/engine/types";
 import type { Finding, Verdict } from "@/server/threats/analyze";
 
@@ -161,5 +163,33 @@ export const run = pgTable(
   (table) => [
     index("run_user_created_idx").on(table.userId, table.createdAt),
     index("run_created_idx").on(table.createdAt),
+  ],
+);
+
+/** A live preview's sandbox. Its cost and verdict are on the run it belongs to. */
+export const preview = pgTable(
+  "preview",
+  {
+    /** Also the run's id and part of the sandbox's name. */
+    id: uuid("id")
+      .primaryKey()
+      .references(() => run.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    template: text("template").$type<TemplateId>().notNull(),
+    /** Null until the dev server answers. */
+    url: text("url"),
+    writes: integer("writes").default(0).notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true, precision: 3 }).notNull(),
+    /** The sandbox stops itself at this time. */
+    expiresAt: timestamp("expires_at", { withTimezone: true, precision: 3 }).notNull(),
+    /** Set by whoever stops the preview, before stopping it. */
+    stoppedAt: timestamp("stopped_at", { withTimezone: true, precision: 3 }),
+  },
+  (table) => [
+    uniqueIndex("preview_one_per_user_idx")
+      .on(table.userId)
+      .where(sql`${table.stoppedAt} is null`),
   ],
 );
