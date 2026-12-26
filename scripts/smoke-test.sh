@@ -16,8 +16,9 @@ inside() { docker compose exec -T app "$@"; }
 docker compose up --detach --wait --wait-timeout 120 app || fail "it did not become healthy"
 
 [ "$(status $app/)" = 200 ] || fail "the home page does not load"
-picture=$(curl --silent $app/ | grep --only-matching '/_next/image?url=[^ "]*' | head -1)
-[ "$(status "$app${picture//&amp;/&}")" = 200 ] || fail "pictures do not load"
+picture=$(curl --silent $app/ | grep --only-matching '/_next/image?url=[^ "]*' | sed -n '1{s/&amp;/\&/g;p;}')
+code=$(status "$app$picture")
+[ "$code" = 200 ] || fail "pictures do not load: $code for $picture"
 
 # Needs the migrations, the database and the secrets.
 jar=$(mktemp)
