@@ -56,6 +56,7 @@ Notable changes to this project are recorded here. The format follows [Keep a Ch
 
 - Submitted code ran on the web server itself, with its environment, files and network, and with no time limit (#9)
 - The terminal kept saying "Connected" after its connection had died, and lost what was typed. It now notices within seconds, reconnects, and sends the lost input once (#23)
+- A preview stayed blank while it loaded. It now says so, and offers a reload when the connection hangs (#10)
 - Any signed-in user could edit or delete another user's code (#8)
 - Signing out did not end access to the code routes, and tokens effectively never expired (#8)
 
