@@ -47,7 +47,7 @@ beforeEach(async () => {
 });
 
 const open = async (user = "ada", now = start) => {
-  const outcome = await startPreview({ db, host, quota }, user, "react", files, now);
+  const outcome = await startPreview({ db, host, quota }, user, "react", { files }, now);
   if (outcome.kind !== "started") throw new Error(`Unexpected ${outcome.kind}`);
   return outcome.preview;
 };
@@ -67,7 +67,13 @@ describe("startPreview", () => {
   });
 
   it("never starts a sandbox for blocked code", async () => {
-    const outcome = await startPreview({ db, host, quota }, "ada", "react", hostile, start);
+    const outcome = await startPreview(
+      { db, host, quota },
+      "ada",
+      "react",
+      { files: hostile },
+      start,
+    );
     expect(outcome.kind).toBe("blocked");
     expect(host.start).not.toHaveBeenCalled();
   });
@@ -75,7 +81,7 @@ describe("startPreview", () => {
   it("gives the credits back when the sandbox fails", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     host.start.mockRejectedValueOnce(new EngineError("down"));
-    const outcome = await startPreview({ db, host, quota }, "ada", "react", files, start);
+    const outcome = await startPreview({ db, host, quota }, "ada", "react", { files }, start);
     expect(outcome.kind).toBe("unavailable");
     expect((await db.select().from(run))[0]).toMatchObject({ status: "engine_error", credits: 0 });
     await expect(open()).resolves.toBeDefined();
@@ -93,7 +99,7 @@ describe("startPreview", () => {
   it("leaves one sandbox running when two start at once", async () => {
     let finishFirst: (url: string) => void = () => {};
     host.start.mockImplementationOnce(() => new Promise((resolve) => (finishFirst = resolve)));
-    const slow = startPreview({ db, host, quota }, "ada", "react", files, start);
+    const slow = startPreview({ db, host, quota }, "ada", "react", { files }, start);
     await vi.waitFor(() => expect(host.start).toHaveBeenCalledOnce());
     const second = await open("ada", after(1000));
     expect(host.stop).not.toHaveBeenCalled();

@@ -11,18 +11,20 @@ export type Job = {
   path: string;
   user?: { uid: number; gid: number };
   files: Record<string, string>;
+  env: Record<string, string>;
   outputBytes: number;
   compile?: { command: string[]; timeoutMs: number };
   run: { command: string[]; timeoutMs: number; stdin: string };
 };
 
-export function createJob({ language, code, stdin, args }: RunRequest): Job {
+export function createJob({ language, code, stdin, args, env }: RunRequest): Job {
   const { file, compile, run } = getLanguage(language);
   return {
     dir: "/work",
     path: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
     user: RUNNER,
     files: { [file]: code },
+    env,
     outputBytes: LIMITS.outputBytes,
     ...(compile && { compile: { command: [...compile], timeoutMs: LIMITS.compileMs } }),
     run: { command: [...run, ...args], timeoutMs: LIMITS.runMs, stdin },

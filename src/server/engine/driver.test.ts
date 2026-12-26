@@ -16,6 +16,7 @@ async function drive(code: string, overrides: Partial<Job> = {}) {
     dir: join(root, "work"),
     path: process.env.PATH!,
     files: { "main.js": code },
+    env: {},
     outputBytes: 1000,
     run: { command: ["node", "main.js"], timeoutMs: 5000, stdin: "" },
     ...overrides,

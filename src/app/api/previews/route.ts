@@ -7,6 +7,8 @@ import { ApiError, blocked, denied, readJson, withUser } from "@/server/api";
 import { isEditablePath, previewFiles } from "@/server/previews/files";
 import { settleExpired, startPreview } from "@/server/previews/previews";
 import { vercelPreviewHost as host } from "@/server/previews/vercel-host";
+import { store } from "@/server/store";
+import { variablesFor } from "@/server/variables";
 
 export const maxDuration = 60;
 
@@ -23,7 +25,10 @@ const input = z
 export const POST = withUser(async (request, user) => {
   const { template, files } = await readJson(request, input, 512 * 1024);
   after(() => settleExpired({ db: db(), host }));
-  const outcome = await startPreview({ db: db(), host, quota: env() }, user.id, template, files);
+  const outcome = await startPreview({ db: db(), host, quota: env() }, user.id, template, {
+    files,
+    env: await variablesFor(store(), user.id),
+  });
 
   switch (outcome.kind) {
     case "denied":

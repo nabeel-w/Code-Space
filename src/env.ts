@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseKeys } from "./server/crypto/vault";
 
 const schema = z.object({
   /** Public origin of the app. Defaults to the deployment URL on Vercel. */
@@ -7,6 +8,14 @@ const schema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   /** Signs session cookies. */
   BETTER_AUTH_SECRET: z.string().min(32, "must be at least 32 characters"),
+  /** Encrypts users' code and variables. See .env.example. */
+  ENCRYPTION_KEYS: z.string().superRefine((value, context) => {
+    try {
+      parseKeys(value);
+    } catch (error) {
+      context.addIssue({ code: "custom", message: (error as Error).message });
+    }
+  }),
   /** Snapshot with the compilers installed. Created by `pnpm sandbox:snapshot`. */
   SANDBOX_SNAPSHOT_ID: z.string().optional(),
   /** Snapshot with the preview projects installed. Created by the same script. */

@@ -5,6 +5,8 @@ export type RunRequest = {
   code: string;
   stdin: string;
   args: string[];
+  /** The user's own environment variables. */
+  env: Record<string, string>;
 };
 
 export type RunStatus = "success" | "compile_error" | "runtime_error" | "timeout" | "output_limit";

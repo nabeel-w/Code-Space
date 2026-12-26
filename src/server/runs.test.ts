@@ -6,7 +6,7 @@ import { createTestDatabase, createTestUser } from "@/db/testing";
 import { EngineError, type RunRequest, type RunResult } from "./engine/types";
 import { runCode } from "./runs";
 
-const request: RunRequest = { language: "python", code: "print(1)", stdin: "", args: [] };
+const request: RunRequest = { language: "python", code: "print(1)", stdin: "", args: [], env: {} };
 const result: RunResult = {
   status: "success",
   stdout: "1\n",

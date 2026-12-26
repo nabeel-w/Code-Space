@@ -7,6 +7,15 @@ import type { PreviewFiles, PreviewHost } from "./host";
 import { PREVIEW_LIMITS } from "./limits";
 
 const PORT = 3000;
+const VARIABLES = "/srv/variables.json";
+
+// Vercel keeps command arguments, so the user's variables travel in a file instead.
+const LAUNCH = `
+const { spawn } = require("node:child_process");
+const variables = JSON.parse(require("node:fs").readFileSync("${VARIABLES}", "utf8"));
+const [command, ...args] = process.argv.slice(1);
+spawn(command, args, { stdio: "inherit", env: { ...variables, ...process.env } });
+`;
 const root = (template: TemplateId) => `/srv/${getTemplate(template).project}`;
 const toWrites = (template: TemplateId, files: PreviewFiles) =>
   Object.entries(files).map(([path, content]) => ({ path: `${root(template)}/${path}`, content }));
@@ -31,7 +40,7 @@ async function waitUntilReady(url: string): Promise<void> {
 }
 
 export const vercelPreviewHost: PreviewHost = {
-  async start(name, template, files, timeoutMs) {
+  async start(name, template, files, variables, timeoutMs) {
     const { SANDBOX_PREVIEW_SNAPSHOT_ID, SANDBOX_REGION } = env();
     if (!SANDBOX_PREVIEW_SNAPSHOT_ID) {
       throw new EngineError("SANDBOX_PREVIEW_SNAPSHOT_ID is not set. Run `pnpm sandbox:snapshot`.");
@@ -49,14 +58,17 @@ export const vercelPreviewHost: PreviewHost = {
         persistent: false,
         tags: { app: "code-space", kind: "preview" },
       });
-      await sandbox.writeFiles(toWrites(template, files));
+      await sandbox.writeFiles([
+        ...toWrites(template, files),
+        { path: VARIABLES, content: JSON.stringify(variables) },
+      ]);
       await sandbox.runCommand({
         cmd: "sudo",
-        // env -i: the dev server and the user's code get only these variables.
+        // env -i: apart from their own variables, the user's code gets only these.
         args: [
           ...["-u", "runner", "env", "-i"],
           ...["PATH=/usr/local/bin:/usr/bin:/bin", "HOME=/tmp/runner", "NEXT_TELEMETRY_DISABLED=1"],
-          ...getTemplate(template).command,
+          ...["node", "-e", LAUNCH, "--", ...getTemplate(template).command],
         ],
         cwd: root(template),
         detached: true,

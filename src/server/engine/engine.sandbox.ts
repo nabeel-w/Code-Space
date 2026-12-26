@@ -3,8 +3,14 @@ import { LANGUAGES, type LanguageId } from "@/lib/languages";
 import { LIMITS } from "./limits";
 import { vercelSandbox } from "./vercel-sandbox";
 
-async function run(language: LanguageId, code: string, stdin = "", args: string[] = []) {
-  const { result, dispose } = await vercelSandbox.execute({ language, code, stdin, args });
+async function run(
+  language: LanguageId,
+  code: string,
+  stdin = "",
+  args: string[] = [],
+  env: Record<string, string> = {},
+) {
+  const { result, dispose } = await vercelSandbox.execute({ language, code, stdin, args, env });
   const usage = await dispose();
   console.log(language, result.status, `${result.durationMs}ms`, JSON.stringify(usage));
   return result;
@@ -36,6 +42,12 @@ describe.concurrent("languages", () => {
   it("passes stdin and arguments", async () => {
     const code = "import sys\nprint(sys.stdin.read().strip(), sys.argv[1:])";
     expect((await run("python", code, "hi\n", ["$(id)"])).stdout).toBe("hi ['$(id)']\n");
+  });
+
+  it("passes variables, but not over its own", async () => {
+    const code = "import os\nprint(os.environ['GREETING'], os.environ['HOME'])";
+    const env = { GREETING: 'it\'s $HOME\n"ok"', HOME: "/root" };
+    expect((await run("python", code, "", [], env)).stdout).toBe(`${env.GREETING} /work\n`);
   });
 });
 
