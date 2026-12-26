@@ -14,6 +14,10 @@ Notable changes to this project are recorded here. The format follows [Keep a Ch
 
 - The privacy policy says what the agent sends to OpenAI (#21)
 
+### Fixed
+
+- The agent no longer loses the change it tested when its last answer does not repeat it (#21)
+
 ## [2.0.0] - 2026-12-27
 
 A full rebuild. The original Express and React app is in the git history up to commit `3ae4dfa`.
