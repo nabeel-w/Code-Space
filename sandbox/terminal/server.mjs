@@ -2,8 +2,12 @@
 // client sends can do more than the user's own shell can.
 //
 // The first message has to be { type: "auth", token }. After that, the client sends
-// "input", "resize" and "file" messages. Shell output is sent as binary frames, and
-// everything else as JSON.
+// "input", "resize", "file" and "ping" messages. Shell output is sent as binary frames,
+// and everything else as JSON.
+//
+// Connections can die without either side being told. So input and pings are answered
+// with the number of inputs received so far: a client that gets no answer connects
+// again, and sends only what is missing.
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -28,6 +32,7 @@ const shell = spawn("bash", ["-c", LIMITS], {
 });
 
 let client = null;
+let received = 0;
 let scrollback = Buffer.alloc(0);
 let total = 0;
 let second = 0;
@@ -86,7 +91,12 @@ function accept(token) {
 const size = (value, max) => Math.min(max, Math.max(2, Math.floor(Number(value)) || 2));
 
 const handlers = {
-  input: ({ data }) => shell.write(String(data)),
+  input({ data }) {
+    shell.write(String(data));
+    received += 1;
+    handlers.ping();
+  },
+  ping: () => send(client, { type: "ack", received }),
   resize: ({ cols, rows }) => shell.resize(size(cols, 500), size(rows, 200)),
   async file({ name, content }) {
     if (!/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$/.test(name)) return;
@@ -113,14 +123,18 @@ sockets.on("connection", (socket) => {
   socket.on("message", async (raw) => {
     try {
       const message = JSON.parse(raw.toString());
-      if (ready) return await handlers[message.type]?.(message);
+      if (ready) {
+        // Late input from a replaced connection was already sent again on the new one.
+        if (client === socket) await handlers[message.type]?.(message);
+        return;
+      }
       if (message.type !== "auth" || !accept(message.token)) return socket.close(4401);
       ready = true;
       clearTimeout(timer);
       client?.close(4409); // One client at a time. The newest wins.
       client = socket;
       handlers.resize(message);
-      send(socket, { type: "ready" });
+      send(socket, { type: "ready", received });
       if (scrollback.length) socket.send(scrollback);
     } catch {
       if (!ready) socket.close(4400);

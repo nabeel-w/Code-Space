@@ -83,6 +83,9 @@ export function TerminalPanel({
 const NORMAL = 1000;
 const REPLACED = 4409;
 const MAX_FAILURES = 4;
+const PING_MS = 10_000;
+/** A connection that leaves a message unanswered for this long is dead, even if it looks open. */
+const SILENCE_MS = 5000;
 
 function Session({
   info,
@@ -117,7 +120,10 @@ function Session({
     terminal.open(element.current!);
     let done = false;
     let ready = false;
-    let typed = ""; // Input from before the connection was ready.
+    let unconfirmed: string[] = []; // Input that the shell may not have received.
+    let confirmed: number | undefined; // How many inputs it has received.
+    let waitingSince = 0;
+    let heardAt = 0;
     let failures = 0;
     let retry: ReturnType<typeof setTimeout>;
 
@@ -125,6 +131,14 @@ function Session({
       if (socket.current?.readyState === WebSocket.OPEN) {
         socket.current.send(JSON.stringify(message));
       }
+    };
+    const ask = (message: object) => {
+      waitingSince ||= Date.now();
+      send(message);
+    };
+    const confirm = (received: number) => {
+      unconfirmed = unconfirmed.slice(received - (confirmed ?? received));
+      confirmed = received;
     };
     const finish = (reason: string) => {
       done = true;
@@ -135,6 +149,7 @@ function Session({
       const connection = new WebSocket(info.url);
       connection.binaryType = "arraybuffer";
       socket.current = connection;
+      waitingSince = Date.now();
       connection.onopen = () => {
         const { cols, rows } = terminal;
         send({ type: "auth", token, cols, rows });
@@ -143,15 +158,19 @@ function Session({
         if (file) send({ type: "file", ...file });
       };
       connection.onmessage = ({ data }) => {
+        heardAt = Date.now();
+        waitingSince = 0;
         if (typeof data !== "string") return terminal.write(new Uint8Array(data));
         const message = JSON.parse(data);
         if (message.type === "ready") {
           failures = 0;
           ready = true;
-          if (typed) send({ type: "input", data: typed });
-          typed = "";
+          confirm(message.received);
+          for (const data of unconfirmed) ask({ type: "input", data });
           terminal.reset(); // The server sends the recent output again.
           setConnected(true);
+        } else if (message.type === "ack") {
+          confirm(message.received);
         } else if (message.type === "end") {
           finish(
             message.reason === "exit" ? "The shell was closed." : "It printed too much output.",
@@ -159,16 +178,29 @@ function Session({
         }
       };
       connection.onclose = ({ code }) => {
-        setConnected(false);
-        ready = false;
         if (done || code === NORMAL) return;
         if (code === REPLACED) return finish("It was opened somewhere else.");
         reconnect();
       };
     }
 
+    const watch = setInterval(() => {
+      const connection = socket.current;
+      if (waitingSince && Date.now() - waitingSince > SILENCE_MS) {
+        // Closing a dead connection can take minutes, so do not wait for it.
+        connection!.onmessage = connection!.onclose = connection!.onopen = null;
+        connection!.close();
+        reconnect();
+      } else if (ready && !waitingSince && Date.now() - heardAt > PING_MS) {
+        ask({ type: "ping" });
+      }
+    }, 1000);
+
     // Connections can drop while the sandbox and its shell carry on.
     function reconnect() {
+      setConnected(false);
+      ready = false;
+      waitingSince = 0;
       failures += 1;
       if (failures > MAX_FAILURES) {
         return finish("It stopped answering. It may have used all of its CPU time.");
@@ -192,8 +224,8 @@ function Session({
     }
 
     const typing = terminal.onData((data) => {
-      if (ready) send({ type: "input", data });
-      else typed += data;
+      unconfirmed.push(data);
+      if (ready) ask({ type: "input", data });
     });
     const sizing = terminal.onResize(({ cols, rows }) => send({ type: "resize", cols, rows }));
     const observer = new ResizeObserver(() => {
@@ -207,6 +239,7 @@ function Session({
     return () => {
       done = true;
       clearTimeout(retry);
+      clearInterval(watch);
       observer.disconnect();
       typing.dispose();
       sizing.dispose();
