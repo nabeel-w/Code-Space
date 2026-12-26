@@ -27,7 +27,7 @@ const COPY = {
   },
 } as const;
 
-export function AuthForm({ mode }: { mode: keyof typeof COPY }) {
+export function AuthForm({ mode, next }: { mode: keyof typeof COPY; next: string }) {
   const router = useRouter();
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
@@ -55,7 +55,7 @@ export function AuthForm({ mode }: { mode: keyof typeof COPY }) {
         setPending(false);
         return;
       }
-      router.push("/workspace");
+      router.push(next);
       router.refresh();
     } catch {
       setError("Could not reach the server. Check your connection and try again.");
@@ -104,7 +104,10 @@ export function AuthForm({ mode }: { mode: keyof typeof COPY }) {
       </Button>
       <p className="text-sm text-muted-foreground">
         {copy.switchText}{" "}
-        <Link href={copy.switchHref} className="text-primary underline underline-offset-4">
+        <Link
+          href={`${copy.switchHref}?next=${encodeURIComponent(next)}`}
+          className="text-primary underline underline-offset-4"
+        >
           {copy.switchLabel}
         </Link>
       </p>

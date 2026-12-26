@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SquareTerminal } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { DailyChart } from "@/components/usage/daily-chart";
@@ -16,8 +17,8 @@ import {
 import { db } from "@/db";
 import type { RecordedStatus } from "@/db/schema";
 import { env } from "@/env";
-import { LANGUAGES } from "@/lib/languages";
-import { TEMPLATES } from "@/lib/templates";
+import { KindIcon } from "@/components/tech-icon";
+import { isProjectKind, labelOf } from "@/lib/project";
 import { currentUser } from "@/server/auth";
 import { getUsage, USAGE_DAYS } from "@/server/usage";
 
@@ -34,14 +35,23 @@ const STATUS_LABEL: Record<RecordedStatus, string> = {
   running: "Not finished",
 };
 
-// Live sandboxes are recorded under their template or kind instead of a language.
-const languageLabel = (id: string) =>
-  [...LANGUAGES, ...TEMPLATES, { id: "terminal", label: "Terminal" }].find(
-    (entry) => entry.id === id,
-  )?.label ?? id;
-
 const formatMs = (ms: number | null) =>
   ms === null ? "–" : ms < 10_000 ? `${ms} ms` : `${Math.round(ms / 1000)} s`;
+
+// Terminals are recorded under their kind instead of a language.
+function LanguageName({ id }: { id: string }) {
+  const known = isProjectKind(id);
+  return (
+    <span className="flex items-center gap-2 text-muted-foreground">
+      {known ? (
+        <KindIcon kind={id} />
+      ) : (
+        <SquareTerminal className="size-4 shrink-0 text-primary" aria-hidden />
+      )}
+      <span className="truncate">{known ? labelOf(id) : "Terminal"}</span>
+    </span>
+  );
+}
 
 function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
@@ -138,10 +148,8 @@ export default async function UsagePage() {
                 <h2 className="font-medium">Runs by language</h2>
                 <ul className="mt-6 flex flex-col gap-3 text-sm">
                   {languages.map(({ language, runs }) => (
-                    <li key={language} className="grid grid-cols-[6rem_1fr] items-center gap-3">
-                      <span className="truncate text-muted-foreground">
-                        {languageLabel(language)}
-                      </span>
+                    <li key={language} className="grid grid-cols-[8rem_1fr] items-center gap-3">
+                      <LanguageName id={language} />
                       <span className="flex items-center gap-2">
                         <span
                           className="h-3 min-w-1 rounded-r-[4px] bg-[#00a844]"
@@ -171,7 +179,9 @@ export default async function UsagePage() {
                 <TableBody>
                   {recent.map((entry) => (
                     <TableRow key={entry.id}>
-                      <TableCell>{languageLabel(entry.language)}</TableCell>
+                      <TableCell>
+                        <LanguageName id={entry.language} />
+                      </TableCell>
                       <TableCell>
                         {STATUS_LABEL[entry.status]}
                         {entry.verdict === "flag" && (

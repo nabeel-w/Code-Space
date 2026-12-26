@@ -2,24 +2,18 @@ import { randomUUID } from "node:crypto";
 import { and, count, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { snippet } from "@/db/schema";
-import { getLanguage, LANGUAGE_IDS, type LanguageId } from "@/lib/languages";
-import { TEMPLATE_IDS, type TemplateId } from "@/lib/templates";
+import { getLanguage, LANGUAGE_IDS } from "@/lib/languages";
+import { isTemplate, type ProjectFiles, type ProjectKind } from "@/lib/project";
+import { isEditablePath, TEMPLATE_IDS } from "@/lib/templates";
 import { snippetContext } from "./crypto/vault";
 import { LIMITS } from "./engine/limits";
-import { isEditablePath, previewFiles } from "./live/files";
+import { previewFiles } from "./live/files";
 import type { Store } from "./store";
 
 export const MAX_SNIPPETS = 200;
 
-/** A single-file program, or a frontend project made from a template. */
-export type SnippetKind = LanguageId | TemplateId;
-export type SnippetFiles = Record<string, string>;
-
-const isTemplate = (kind: SnippetKind): kind is TemplateId =>
-  TEMPLATE_IDS.some((id) => id === kind);
-
 /** Explains what is wrong with the files, or returns null. */
-export function checkFiles(kind: SnippetKind, files: SnippetFiles): string | null {
+export function checkFiles(kind: ProjectKind, files: ProjectFiles): string | null {
   const paths = Object.keys(files);
   if (isTemplate(kind)) {
     return paths.every((path) => isEditablePath(kind, path)) ? null : "Unsupported file path";
@@ -53,14 +47,14 @@ export const snippetPatch = z
   });
 
 export type SnippetInput = z.infer<typeof snippetInput>;
-export type Snippet = Omit<typeof snippet.$inferSelect, "content"> & { files: SnippetFiles };
+export type Snippet = Omit<typeof snippet.$inferSelect, "content"> & { files: ProjectFiles };
 
 // Every query is filtered by the owner. A snippet that belongs to someone else
 // looks the same as one that does not exist.
 const owned = (userId: string, id: string) => and(eq(snippet.id, id), eq(snippet.userId, userId));
 const isId = (id: string) => z.uuid().safeParse(id).success;
 
-const seal = ({ vault }: Store, userId: string, id: string, files: SnippetFiles) =>
+const seal = ({ vault }: Store, userId: string, id: string, files: ProjectFiles) =>
   vault.encrypt(JSON.stringify(files), snippetContext(userId, id));
 
 function open({ vault }: Store, { content, ...row }: typeof snippet.$inferSelect): Snippet {

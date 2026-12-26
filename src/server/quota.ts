@@ -2,12 +2,7 @@ import { and, eq, gte, ne, sql } from "drizzle-orm";
 import type { Database } from "@/db";
 import { run, type RunKind } from "@/db/schema";
 import type { Env } from "@/env";
-
-export const CREDIT_COST: Record<RunKind, number> = {
-  snippet: 1,
-  terminal: 5,
-  preview: 10,
-};
+import { CREDIT_COST } from "@/lib/credits";
 
 /** Share of the monthly budget at which each kind stops, so snippets outlast live sandboxes. */
 export const BUDGET_CUTOFF: Record<RunKind, number> = {

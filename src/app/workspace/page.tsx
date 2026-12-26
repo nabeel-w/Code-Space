@@ -1,25 +1,41 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { SignOutButton } from "@/components/auth/sign-out-button";
-import { Button } from "@/components/ui/button";
+import { WorkspaceLoader } from "@/components/workspace/loader";
+import { env } from "@/env";
+import { isProjectKind, newProject } from "@/lib/project";
 import { currentUser } from "@/server/auth";
+import { creditsUsed } from "@/server/quota";
+import { getSnippet, listSnippets } from "@/server/snippets";
+import { store } from "@/server/store";
 
 export const metadata: Metadata = { title: "Workspace" };
 
-export default async function WorkspacePage() {
+/** `?snippet=` opens saved code and `?language=` starts something new. */
+export default async function WorkspacePage({ searchParams }: PageProps<"/workspace">) {
+  const { snippet: id, language } = await searchParams;
   const user = await currentUser();
-  if (!user) redirect("/login");
+  if (!user) {
+    const wanted = isProjectKind(language) ? `/workspace?language=${language}` : "/workspace";
+    redirect(`/login?next=${encodeURIComponent(wanted)}`);
+  }
+
+  const [snippets, used, snippet] = await Promise.all([
+    listSnippets(store(), user.id),
+    creditsUsed(store().db, user.id, new Date()),
+    typeof id === "string" ? getSnippet(store(), user.id, id) : null,
+  ]);
+  const requested = snippet
+    ? { id: snippet.id, kind: snippet.language, title: snippet.title, files: snippet.files }
+    : isProjectKind(language)
+      ? newProject(language)
+      : null;
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-4 p-6">
-      <h1 className="font-mono text-2xl font-bold">Hello, {user.name}</h1>
-      <div className="flex gap-2">
-        <Button asChild variant="outline">
-          <Link href="/usage">Usage</Link>
-        </Button>
-        <SignOutButton />
-      </div>
-    </main>
+    <WorkspaceLoader
+      user={{ id: user.id, name: user.name }}
+      creditsLeft={Math.max(0, env().DAILY_CREDITS - used)}
+      snippets={snippets.map((entry) => ({ ...entry, updatedAt: entry.updatedAt.toISOString() }))}
+      requested={requested}
+    />
   );
 }

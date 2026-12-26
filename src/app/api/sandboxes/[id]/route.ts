@@ -2,8 +2,9 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { liveSandbox } from "@/db/schema";
+import { isEditablePath } from "@/lib/templates";
 import { ApiError, blocked, readJson, withUser } from "@/server/api";
-import { isEditablePath, previewFiles } from "@/server/live/files";
+import { previewFiles } from "@/server/live/files";
 import { stopLive, writePreview } from "@/server/live/sandboxes";
 import { vercelLiveHost as host } from "@/server/live/vercel-host";
 
