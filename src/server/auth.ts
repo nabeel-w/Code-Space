@@ -47,6 +47,8 @@ export function auth() {
 
 /** The signed-in user, or null. Cached for the length of one request. */
 export const currentUser = cache(async () => {
-  const session = await auth().api.getSession({ headers: await headers() });
+  // Read the headers first: it marks the page as dynamic, so builds never need auth secrets.
+  const requestHeaders = await headers();
+  const session = await auth().api.getSession({ headers: requestHeaders });
   return session?.user ?? null;
 });
