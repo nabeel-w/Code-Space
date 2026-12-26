@@ -1,48 +1,44 @@
-# CodeSpace
+# Code-Space
 
-The CodeSpace API allows users to execute and manage code snippets in different programming languages. Users can register, authenticate, and execute code in languages such as Python, C, C++, JavaScript, and PHP. The API provides endpoints for code execution, code management, user authentication, and registration.
+Write code in the browser and run it in an isolated microVM.
 
-## Technologies Used
+> [!IMPORTANT]
+> Version 2 is a full rebuild and is in progress. Follow it in the [v2.0.0 milestone](https://github.com/nabeel-w/Code-Space/milestone/1). The original Express and React app is in the git history up to commit `3ae4dfa`.
 
-The Code Runner API is built using the following technologies:
+## Stack
 
-- Node.js
-- Express.js
-- MongoDB
-- Mongoose
-- bcrypt.js
-- JWT
+| Part      | Choice                                  |
+| --------- | --------------------------------------- |
+| Framework | Next.js (App Router), strict TypeScript |
+| UI        | Tailwind CSS, shadcn/ui                 |
+| Tooling   | pnpm, ESLint, Prettier, Vitest          |
 
-## Installation
+## Getting started
 
-1. Clone the repository:
+You need Node.js 22.19 or newer and [pnpm](https://pnpm.io).
 
-   ```bash
-   git clone https://github.com/nabeel-w/Code-Space/
-   ```
-2. Install the dependencies:
+```bash
+git clone https://github.com/nabeel-w/Code-Space.git
+cd Code-Space
+pnpm install
+cp .env.example .env.local
+pnpm dev
+```
 
-   ```bash
-   npm install
-   ```
+Open http://localhost:3000.
 
-3. Set up environment variables:
-   - Provide the necessary environment variables in the `.env` file, such as `PORT` for the server port, `MONGO_LINK` for the mongo database connection and `JWT_SECRET` for the JWT secret key.
+## Scripts
 
-4. Start the server:
-
-   ```bash
-   node index.js
-   ```
-
-   The server will start running on the specified port or the default port 5000.
-
-## API Documentation
-
-For detailed information about the available API endpoints, please refer to the [API Documentation](API-Docs.md) file.
+| Command          | What it does               |
+| ---------------- | -------------------------- |
+| `pnpm dev`       | Start the dev server       |
+| `pnpm build`     | Build for production       |
+| `pnpm start`     | Serve the production build |
+| `pnpm lint`      | Run ESLint                 |
+| `pnpm typecheck` | Check types                |
+| `pnpm test`      | Run unit tests             |
+| `pnpm format`    | Format with Prettier       |
 
 ## Contributing
 
-Contributions to the Code Space are welcome! If you encounter any issues or have suggestions for improvements, please feel free to open an issue or submit a pull request.
-
-
+`main` is protected. Open a pull request, and add a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md).

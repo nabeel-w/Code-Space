@@ -1,0 +1,23 @@
+import type { Metadata, Viewport } from "next";
+import { Geist, JetBrains_Mono } from "next/font/google";
+import { env } from "@/env";
+import "./globals.css";
+
+const sans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
+const mono = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"] });
+
+export const metadata: Metadata = {
+  metadataBase: new URL(env().APP_URL),
+  title: { default: "Code-Space", template: "%s | Code-Space" },
+  description: "Write code in the browser and run it in an isolated microVM.",
+};
+
+export const viewport: Viewport = { themeColor: "#050805", colorScheme: "dark" };
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html lang="en" className={`dark ${sans.variable} ${mono.variable} h-full antialiased`}>
+      <body className="flex min-h-full flex-col">{children}</body>
+    </html>
+  );
+}
