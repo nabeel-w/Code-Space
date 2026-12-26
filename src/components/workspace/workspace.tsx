@@ -50,6 +50,7 @@ import {
   type SavedProject,
 } from "@/lib/project";
 import { TEMPLATES } from "@/lib/templates";
+import { AgentPanel } from "./agent-panel";
 import { Editor } from "./editor";
 import { FileTabs } from "./file-tabs";
 import { InputPanel, splitArgs, type ProgramInput } from "./input-panel";
@@ -65,12 +66,14 @@ import { VariablesDialog } from "./variables-dialog";
 export type WorkspaceProps = {
   user: { id: string; name: string };
   creditsLeft: number;
+  /** Null while the agent is not available. */
+  agent: { left: number; limit: number } | null;
   snippets: SnippetSummary[];
   requested: SavedProject | null;
 };
 
 type Snippet = SnippetSummary & { files: ProjectFiles };
-type Panel = "output" | "input" | "preview" | "terminal";
+type Panel = "output" | "input" | "preview" | "terminal" | "agent";
 type View = "files" | "code" | "results";
 type Confirm = { title: string; text: string; action: string; run: () => void };
 
@@ -82,10 +85,17 @@ const VIEWS: { id: View; label: string; icon: LucideIcon }[] = [
 
 const SYNC_DELAY_MS = 600;
 
-export function Workspace({ user, creditsLeft, snippets: initial, requested }: WorkspaceProps) {
+export function Workspace({
+  user,
+  creditsLeft,
+  agent,
+  snippets: initial,
+  requested,
+}: WorkspaceProps) {
   const { project, dirty, dispatch, openProject } = useProject(user.id, requested);
   const [snippets, setSnippets] = useState(initial);
   const [credits, setCredits] = useState(creditsLeft);
+  const [agentUses, setAgentUses] = useState(agent?.left ?? 0);
   const [saving, setSaving] = useState(false);
   const [run, setRun] = useState<RunState>({ status: "idle" });
   const [input, setInput] = useState<ProgramInput>({ stdin: "", args: "" });
@@ -101,8 +111,8 @@ export function Workspace({ user, creditsLeft, snippets: initial, requested }: W
   const template = isTemplate(kind) ? kind : null;
   // A frontend project has no output or input, so fall back to its preview.
   const shown: Panel = template
-    ? panel === "terminal"
-      ? "terminal"
+    ? panel === "terminal" || panel === "agent"
+      ? panel
       : "preview"
     : panel === "preview"
       ? "output"
@@ -258,6 +268,11 @@ export function Workspace({ user, creditsLeft, snippets: initial, requested }: W
     () => (template ? null : { name: active, content: code }),
     [template, active, code],
   );
+  const lastRun = useMemo(() => {
+    if (run.status !== "done") return null;
+    const { status, stdout, stderr, exitCode } = run.result;
+    return { status, stdout, stderr, exitCode };
+  }, [run]);
   const busy = run.status === "running" || preview.state.status === "starting";
 
   return (
@@ -367,6 +382,7 @@ export function Workspace({ user, creditsLeft, snippets: initial, requested }: W
                     key={project.key}
                     path={active}
                     value={code}
+                    revision={project.revision}
                     onChange={(next) => dispatch({ type: "edit", path: active, code: next })}
                     onRun={runCode}
                     onSave={save}
@@ -391,6 +407,7 @@ export function Workspace({ user, creditsLeft, snippets: initial, requested }: W
                       </>
                     )}
                     <TabsTrigger value="terminal">Terminal</TabsTrigger>
+                    {agent && <TabsTrigger value="agent">Agent</TabsTrigger>}
                   </TabsList>
                 </div>
                 <TabsContent value="output" className="min-h-0">
@@ -399,7 +416,7 @@ export function Workspace({ user, creditsLeft, snippets: initial, requested }: W
                 <TabsContent value="input" className="min-h-0">
                   <InputPanel value={input} onChange={setInput} />
                 </TabsContent>
-                {/* These two stay mounted, so that switching tabs does not restart them. */}
+                {/* These stay mounted, so that switching tabs does not restart them. */}
                 <TabsContent
                   value="preview"
                   forceMount
@@ -416,6 +433,24 @@ export function Workspace({ user, creditsLeft, snippets: initial, requested }: W
                 >
                   <TerminalPanel live={terminal} onStart={startTerminal} file={terminalFile} />
                 </TabsContent>
+                {agent && (
+                  <TabsContent
+                    value="agent"
+                    forceMount
+                    className="min-h-0 data-[state=inactive]:hidden"
+                  >
+                    <AgentPanel
+                      key={project.key}
+                      kind={kind}
+                      files={files}
+                      lastRun={lastRun}
+                      uses={{ left: agentUses, limit: agent.limit }}
+                      onUses={(change) => setAgentUses((left) => Math.max(0, left + change))}
+                      onTest={() => spend(CREDIT_COST.snippet)}
+                      onAccept={(changed) => dispatch({ type: "replace", files: changed })}
+                    />
+                  </TabsContent>
+                )}
               </Tabs>
             }
           />

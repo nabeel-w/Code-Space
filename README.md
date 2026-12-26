@@ -23,6 +23,7 @@ Write code in your browser. It runs in a sealed microVM that is deleted afterwar
 
 - **11 languages and 3 frontend stacks.** Programs take input and arguments. React, TanStack and Next.js projects get a live preview that hot reloads while you type.
 - **A real Linux terminal** with every compiler, in its own microVM. If the connection drops, you get your shell back.
+- **A coding agent** that explains, fixes and tests your code, and changes nothing until you accept it. Optional.
 - **A threat engine** that reads code before it runs, and refuses the nasty kind.
 - **Encrypted storage** for saved code and environment variables.
 - **A profile** with a year of activity, streaks, languages and your daily allowance, and settings for your devices, password and account.
@@ -145,6 +146,28 @@ Each rule has a score, and scores add up:
 
 Commands typed into a terminal are not checked. Matches in comments or program input can flag a run but not block it. Static checks can be evaded, so this is an early warning, not the security boundary.
 
+## Coding agent
+
+The agent is [Codex](https://github.com/openai/codex), signed in with the ChatGPT subscription of whoever runs the site. It is hidden until you [connect it](#coding-agent-setup).
+
+```mermaid
+flowchart LR
+  A[Message, code<br>and last output] --> B{Uses left?<br>Agent free?}
+  B --> C[Codex in its own microVM<br>can only reach OpenAI]
+  C -- code to test --> D[Threat engine and<br>a sandbox without network]
+  D -- result --> C
+  C --> E[Comparison in the workspace]
+  E --> F[Accept or reject]
+```
+
+- **It has no tools.** Shell, files, web search, apps and plugins are switched off in Codex. It can only answer with text, new file contents, and a request to run a test.
+- **Its tests run like your own code**, through the same checks, credits and sandboxes, but without your saved variables.
+- **Code and output are treated as data**, because they can contain instructions meant for the agent. Answers are shown as plain text, without links or images.
+- **One request at a time**, for the whole site. Each one gets at most 4 answers, and no further answer starts after 100,000 tokens.
+- **The sign-in** is encrypted with `ENCRYPTION_KEYS` in the database, and only decrypted into the agent's microVM. Codex renews it, so it is saved again after every answer. No route can read or replace it.
+
+`src/server/agent/codex.sandbox.ts` checks this with a fake model that tries to read the sign-in and write files. Run it after changing `CODEX_VERSION`, because a new version can bring new tools.
+
 ## Private data
 
 Saved code and environment variables are encrypted with AES-256-GCM before they reach the database. Each value is tied to its owner and record, so it cannot be read from another user's row. Snippet titles and variable names are not encrypted.
@@ -167,6 +190,7 @@ Saved code and environment variables are encrypted with AES-256-GCM before they 
 | ------- | -------------------------- | ------------------------------------------------------------ |
 | Credits | 50 a day                   | Each user. A run costs 1, a terminal 5 and a live preview 10 |
 | Rate    | 6 runs a minute            | Each user, including blocked runs                            |
+| Agent   | 3 uses a day               | Each user, and 300 in 30 days for the whole site             |
 | Budget  | The Vercel Hobby allowance | The whole site, over 30 days                                 |
 
 Previews and terminals stop at 80% of the budget and all runs stop at 95%, so one busy user cannot take the site down for everyone. The budget counts the CPU and time that Vercel reports for each sandbox. It does not see sandboxes started outside the app, such as `pnpm test:sandbox`.
@@ -206,10 +230,20 @@ Running code needs a [Vercel](https://vercel.com) account. The free Hobby plan i
 ```bash
 pnpm dlx vercel link        # connect the folder to a Vercel project
 pnpm dlx vercel env pull    # adds a sandbox token to .env.local, valid for 12 hours
-pnpm sandbox:snapshot       # builds the two sandbox images and prints their IDs
+pnpm sandbox:snapshot       # builds the sandbox images and prints their IDs
 ```
 
 Put the printed `SANDBOX_SNAPSHOT_ID` and `SANDBOX_PREVIEW_SNAPSHOT_ID` in `.env.local`.
+
+### Coding agent setup
+
+Optional. You need a ChatGPT subscription that includes Codex. A subscription is meant for one person, so read OpenAI's terms before you offer this to others.
+
+1. Run `pnpm sandbox:snapshot agent`, and set the `SANDBOX_AGENT_SNAPSHOT_ID` that it prints.
+2. Run `pnpm agent connect` and sign in. It uses a temporary folder, so your own Codex sign-in is not touched.
+3. In ChatGPT, open Settings, then Data controls, and turn off "Improve the model for everyone".
+
+`pnpm agent status` shows whether it works, `off` and `on` switch it, and `remove` deletes the stored sign-in. These commands act on the database in `DATABASE_URL`.
 
 ### Google sign-in
 
@@ -272,6 +306,7 @@ The home page and one page for each language (`/run/python` and so on) are stati
 | `pnpm format`           | Format with Prettier                                        |
 | `pnpm test:sandbox`     | Run the engine tests in real sandboxes. Uses plan allowance |
 | `pnpm sandbox:snapshot` | Build the sandbox images                                    |
+| `pnpm agent`            | Connect, check, switch off or remove the coding agent       |
 | `pnpm db:generate`      | Create a migration after changing the schema                |
 | `pnpm db:migrate`       | Apply migrations                                            |
 | `pnpm db:reencrypt`     | Encrypt saved data again after adding a key                 |
@@ -284,6 +319,7 @@ All routes except `/api/health` use the session cookie set at sign-in. Errors ar
 | ----------------------------------- | --------------------------------------------------------------------- |
 | `POST /api/auth/*`                  | Sign up, sign in and sign out                                         |
 | `POST /api/run`                     | Run code. Body: `language`, `code`, and optional `stdin` and `args`   |
+| `POST /api/agent`                   | Ask the agent. Answers with one JSON event per line                   |
 | `POST /api/previews`                | Start a preview. Body: `template` and `files`, a map of paths to code |
 | `POST /api/terminals`               | Start a terminal. Returns the WebSocket `url` and a `token`           |
 | `POST /api/sandboxes/:id/heartbeat` | Keep a preview or terminal running. Send one a minute                 |

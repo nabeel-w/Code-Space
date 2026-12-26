@@ -14,8 +14,9 @@ export default function PrivacyPage() {
     <Prose title="Privacy policy" updated={POLICY_DATE}>
       <p>
         Code-Space lets you write code in the browser and run it in a sandbox. It has no
-        advertising, no analytics and no tracking. Your data is not sold, and not used to train AI
-        models.
+        advertising, no analytics and no tracking. Your data is not sold, and Code-Space does not
+        train AI models with it. If you use the coding agent, what you send it goes to OpenAI, as
+        described below.
       </p>
 
       <h2>What is stored, and why</h2>
@@ -61,6 +62,21 @@ export default function PrivacyPage() {
         <a href="https://myaccount.google.com/connections">Google account</a>.
       </p>
 
+      <h2>The coding agent</h2>
+      <p>
+        The agent only works when you send it a message. That message, the code that is open in the
+        editor, the output of its last run and the latest messages of the conversation are then sent
+        to OpenAI, and so are the results of the tests that the agent runs. Your name, email address
+        and saved variables are not sent, unless they are part of that text.
+      </p>
+      <p>
+        This goes through the ChatGPT account of the person who runs Code-Space. OpenAI handles it
+        under its own <a href="https://openai.com/policies/privacy-policy/">privacy policy</a>,
+        which can include keeping it and using it to improve its models. Do not send the agent
+        secrets or personal data. Code-Space does not store the conversation, only that the agent
+        was used, when, and how much text it processed.
+      </p>
+
       <h2>On your device</h2>
       <p>
         One cookie keeps you signed in, and short-lived ones protect the sign-in with Google. Your
@@ -79,6 +95,9 @@ export default function PrivacyPage() {
         </li>
         <li>
           <strong>Google,</strong> only if you sign in with it.
+        </li>
+        <li>
+          <strong>OpenAI,</strong> only if you use the coding agent.
         </li>
         <li>
           <strong>GitHub,</strong> only if you ask for help there.

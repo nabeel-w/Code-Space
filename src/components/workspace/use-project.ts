@@ -7,6 +7,8 @@ import { newProject, type ProjectFiles, type SavedProject } from "@/lib/project"
 export type Project = SavedProject & {
   /** Changes when another project is opened. */
   key: number;
+  /** Changes when files were replaced from outside the editor. */
+  revision: number;
   active: string;
   /** What the project looked like when it was opened or last saved. */
   saved: string;
@@ -17,6 +19,7 @@ type Action =
   | { type: "saved"; id: string; title: string; files: ProjectFiles }
   | { type: "title"; title: string }
   | { type: "edit"; path: string; code: string }
+  | { type: "replace"; files: ProjectFiles }
   | { type: "select"; path: string }
   | { type: "add"; path: string }
   | { type: "remove"; path: string };
@@ -26,6 +29,7 @@ const fingerprint = (title: string, files: ProjectFiles) => JSON.stringify([titl
 const open = (project: SavedProject, key: number): Project => ({
   ...project,
   key,
+  revision: 0,
   active: Object.keys(project.files)[0],
   saved: fingerprint(project.title, project.files),
 });
@@ -42,6 +46,12 @@ function reduce(project: Project, action: Action): Project {
       return { ...project, title: action.title };
     case "edit":
       return { ...project, files: { ...files, [action.path]: action.code } };
+    case "replace":
+      return {
+        ...project,
+        files: { ...files, ...action.files },
+        revision: project.revision + 1,
+      };
     case "select":
       return { ...project, active: action.path };
     case "add":

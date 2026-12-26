@@ -101,6 +101,8 @@ const colors = HighlightStyle.define([
 type Props = {
   path: string;
   value: string;
+  /** Change it to make the editor take over `value`, which it otherwise only reads at first. */
+  revision: number;
   onChange: (value: string) => void;
   onRun: () => void;
   onSave: () => void;
@@ -110,7 +112,7 @@ type Props = {
  * Edits one file at a time and remembers the undo history of the others.
  * Give it a new `key` when another project is opened.
  */
-export function Editor({ path, value, onChange, onRun, onSave }: Props) {
+export function Editor({ path, value, revision, onChange, onRun, onSave }: Props) {
   const parent = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView>(null);
   const states = useRef(new Map<string, EditorState>());
@@ -192,6 +194,19 @@ export function Editor({ path, value, onChange, onRun, onSave }: Props) {
       saved.set(path, editor.state);
     };
   }, [path]);
+
+  const shownRevision = useRef(revision);
+  useEffect(() => {
+    if (shownRevision.current === revision) return;
+    shownRevision.current = revision;
+    // The other files are read again when they are opened.
+    states.current.clear();
+    const editor = view.current!;
+    const { doc } = editor.state;
+    if (doc.toString() === initial.current) return;
+    // A normal edit, so it can be undone.
+    editor.dispatch({ changes: { from: 0, to: doc.length, insert: initial.current } });
+  }, [revision]);
 
   // 16px on phones, because iOS zooms the page when smaller text gets focus.
   return <div ref={parent} className="h-full overflow-hidden text-base md:text-sm" />;

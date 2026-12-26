@@ -4,6 +4,16 @@ Notable changes to this project are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+
+- A coding agent in the workspace. It explains, fixes and changes the open code, tests its changes in a sandbox, and shows a comparison to accept or reject (#21)
+- `pnpm agent` connects the agent to a ChatGPT subscription through Codex, and switches it on and off (#21)
+- Limits for the agent: 3 uses a day for each user, and 300 in 30 days for the whole site (#21)
+
+### Changed
+
+- The privacy policy says what the agent sends to OpenAI (#21)
+
 ## [2.0.0] - 2026-12-27
 
 A full rebuild. The original Express and React app is in the git history up to commit `3ae4dfa`.

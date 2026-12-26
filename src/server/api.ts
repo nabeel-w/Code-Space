@@ -27,10 +27,19 @@ export function denied(denial: Denial): ApiError {
       { reason: denial.reason },
     );
   }
+  if (denial.reason === "agent-budget") {
+    return new ApiError(
+      503,
+      "The agent has reached its limit for this month. You can still run your code.",
+      { reason: denial.reason },
+    );
+  }
   const message =
-    denial.reason === "rate"
-      ? `Too many runs. Try again in ${denial.retryAfter} seconds.`
-      : `This needs ${denial.needed} credit${denial.needed === 1 ? "" : "s"} and you have ${denial.left} left today. Credits reset at midnight UTC.`;
+    denial.reason === "agent-uses"
+      ? `You have used the agent ${denial.limit} times today, which is the limit. It resets at midnight UTC.`
+      : denial.reason === "rate"
+        ? `Too many runs. Try again in ${denial.retryAfter} seconds.`
+        : `This needs ${denial.needed} credit${denial.needed === 1 ? "" : "s"} and you have ${denial.left} left today. Credits reset at midnight UTC.`;
   return new ApiError(
     429,
     message,

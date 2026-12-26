@@ -66,3 +66,4 @@ export function createVault(keys: Map<string, Buffer>): Vault {
 // The contexts are part of the encryption. Changing one makes existing values unreadable.
 export const snippetContext = (userId: string, id: string) => `snippet:${userId}:${id}`;
 export const variableContext = (userId: string, name: string) => `variable:${userId}:${name}`;
+export const agentContext = (id: string) => `agent:${id}`;

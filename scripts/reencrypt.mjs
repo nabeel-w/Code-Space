@@ -3,6 +3,7 @@
 import { existsSync } from "node:fs";
 import pg from "pg";
 import {
+  agentContext,
   createVault,
   parseKeys,
   snippetContext,
@@ -38,6 +39,16 @@ try {
       changed += result.rowCount;
     }
     console.log(`${table}: ${changed} of ${rows.length} encrypted again`);
+  }
+
+  const { rows } = await client.query("select id, credentials from agent_connection");
+  for (const { id, credentials } of rows.filter((row) => vault.isStale(row.credentials))) {
+    const sealed = vault.encrypt(vault.decrypt(credentials, agentContext(id)), agentContext(id));
+    await client.query(
+      "update agent_connection set credentials = $1 where id = $2 and credentials = $3",
+      [sealed, id, credentials],
+    );
+    console.log("agent_connection: encrypted again");
   }
 } finally {
   await client.end();

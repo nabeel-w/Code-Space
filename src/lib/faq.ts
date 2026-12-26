@@ -41,6 +41,6 @@ export const FAQ = [
   {
     question: "Who can read my code?",
     answer:
-      "Only you can open code that you save on Code-Space. It is encrypted before it is stored in the database, and so are your environment variables. Whether a run succeeded is recorded, but never its code or output.",
+      "Only you can open code that you save on Code-Space. It is encrypted before it is stored in the database, and so are your environment variables. Whether a run succeeded is recorded, but never its code or output. If you ask the coding agent something, the open code and its last output are sent to OpenAI.",
   },
 ];
