@@ -3,6 +3,17 @@ HISTSIZE=1000
 shopt -s checkwinsize
 bind 'set enable-bracketed-paste on' 2>/dev/null
 alias ls='ls --color=auto' ll='ls -alF --color=auto' grep='grep --color=auto' python=python3
+# The jail is what keeps the shell in. This only explains it.
+cd() {
+  builtin cd "$@" || return
+  case "$PWD/" in
+    "$HOME"/* | /tmp/*) ;;
+    *)
+      builtin cd "$OLDPWD" && echo "cd: blocked. You can only use your own folder." >&2
+      return 1
+      ;;
+  esac
+}
 PS1='\[\e[1;32m\]sandbox\[\e[0m\]:\[\e[36m\]\w\[\e[0m\]\$ '
 printf '\e[32mCode-Space sandbox\e[0m  node, tsc, python3, gcc, g++, go, rustc, java, ruby, php\n'
-printf '\e[2mNo network. Files are deleted when the session ends.\e[0m\n\n'
+printf '\e[2mYour folder only, no network. Files are deleted when the session ends.\e[0m\n\n'

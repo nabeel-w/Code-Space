@@ -28,6 +28,8 @@ Notable changes to this project are recorded here. The format follows [Keep a Ch
 - Interactive terminal in a restricted microVM, with all toolchains and your variables (#23)
 - A CPU limit for each preview and terminal, so an endless loop cannot use up the site's allowance (#23)
 - Standard input and program arguments (#9)
+- User code is locked into its own folder. The rest of the machine, its processes and its network are hidden, and tools for downloading or administration are blocked (#29)
+- Code that reads system files, looks outside its folder, inspects the network or downloads anything is blocked before it runs (#29)
 - Workspace with a code editor, output, input, live preview and terminal side by side, saved code, and environment variables. It shows one pane at a time on phones (#6)
 - Logos for every language, framework and file type (#6)
 - Unsaved work is kept on your device until you save it or sign out (#6)

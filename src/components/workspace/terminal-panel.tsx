@@ -116,6 +116,8 @@ function Session({
     terminal.loadAddon(fit);
     terminal.open(element.current!);
     let done = false;
+    let ready = false;
+    let typed = ""; // Input from before the connection was ready.
     let failures = 0;
     let retry: ReturnType<typeof setTimeout>;
 
@@ -145,6 +147,9 @@ function Session({
         const message = JSON.parse(data);
         if (message.type === "ready") {
           failures = 0;
+          ready = true;
+          if (typed) send({ type: "input", data: typed });
+          typed = "";
           terminal.reset(); // The server sends the recent output again.
           setConnected(true);
         } else if (message.type === "end") {
@@ -155,6 +160,7 @@ function Session({
       };
       connection.onclose = ({ code }) => {
         setConnected(false);
+        ready = false;
         if (done || code === NORMAL) return;
         if (code === REPLACED) return finish("It was opened somewhere else.");
         reconnect();
@@ -185,7 +191,10 @@ function Session({
       );
     }
 
-    const typing = terminal.onData((data) => send({ type: "input", data }));
+    const typing = terminal.onData((data) => {
+      if (ready) send({ type: "input", data });
+      else typed += data;
+    });
     const sizing = terminal.onResize(({ cols, rows }) => send({ type: "resize", cols, rows }));
     const observer = new ResizeObserver(() => {
       // Hidden panes have no size, and fitting to one would shrink the shell to nothing.

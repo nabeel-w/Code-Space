@@ -66,7 +66,7 @@ describe("runCode", () => {
   it("runs flagged code and records why it was flagged", async () => {
     const outcome = await runCode({ db, quota, executor: { execute } }, "ada", {
       ...request,
-      code: 'open("/etc/passwd")',
+      code: 'os.system("sudo id")',
     });
     expect(outcome.kind).toBe("finished");
     expect(await latest()).toMatchObject({ status: "success", verdict: "flag" });

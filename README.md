@@ -57,11 +57,27 @@ To add one:
 
 1. The [threat engine](#threat-engine) looks for hostile code. If it blocks the run, no sandbox is started.
 2. The app starts a new microVM from the snapshot, with all outbound network access off.
-3. A small driver, running as root inside the microVM, starts the program as an unprivileged user with a limited environment.
+3. A small driver, running as root inside the microVM, starts the program in a [jail](#the-jail) as an unprivileged user.
 4. The driver stops the program at 10 seconds or 64 KB of output, and returns one JSON result.
 5. The microVM is destroyed. Nothing is reused between runs.
 
 The microVM is the security boundary. The app's own secrets are never sent to it.
+
+### The jail
+
+Each user gets their own microVM, so there are never other users' files to find. Inside it, `sandbox/jail/jail.sh` uses [bubblewrap](https://github.com/containers/bubblewrap) to hide the machine itself from runs, previews and terminals:
+
+| Your code can           | Your code cannot                                                      |
+| ----------------------- | --------------------------------------------------------------------- |
+| Write to its own folder | List or enter other folders. `/home`, `/root` and `/sys` do not exist |
+| Write to `/tmp`         | Write anywhere else                                                   |
+| Read the toolchains     | Read system settings, accounts or boot options                        |
+| See its own processes   | See the driver or any other process                                   |
+| Use `localhost`         | Reach a network, or see the machine's network interfaces              |
+
+It also has no Linux capabilities and cannot gain any. Programs such as `curl`, `apt`, `npm` and `sudo` are replaced with a message. The toolchains in `/usr` have to be readable to work. They are public software and hold nothing private.
+
+After changing the jail, run `pnpm sandbox:snapshot` and `pnpm test:sandbox`.
 
 ### Live previews
 
@@ -96,7 +112,7 @@ A small guard runs as root in every preview and terminal. It stops everything th
 
 ### Threat engine
 
-`src/server/threats` checks code before it runs, looking for fork bombs, crypto miners, reverse shells, credential theft, destructive commands and sandbox escapes. It also looks inside base64, hex, reversed and joined strings.
+`src/server/threats` checks code before it runs, looking for fork bombs, crypto miners, reverse shells, credential theft, destructive commands, sandbox escapes, downloads, and attempts to look at system files, other folders or the network. It also looks inside base64, hex, reversed and joined strings.
 
 Each rule has a score, and scores add up:
 
