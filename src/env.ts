@@ -1,14 +1,27 @@
 import { z } from "zod";
 
 const schema = z.object({
-  /** Public origin of the app, used for absolute URLs. */
-  APP_URL: z.url().default("http://localhost:3000"),
+  /** Public origin of the app. Defaults to the deployment URL on Vercel. */
+  APP_URL: z.url(),
+  /** Postgres connection string. Use the pooled one on serverless hosts. */
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  /** Signs session cookies. */
+  BETTER_AUTH_SECRET: z.string().min(32, "must be at least 32 characters"),
 });
 
 export type Env = z.infer<typeof schema>;
+type Source = Record<string, string | undefined>;
 
-export function parseEnv(source: Record<string, string | undefined>): Env {
-  const result = schema.safeParse(source);
+/** The app's public origin. Needs no secrets, so it is safe to call at build time. */
+export function appUrl(source: Source = process.env): string {
+  if (source.APP_URL) return source.APP_URL;
+  const host =
+    source.VERCEL_ENV === "production" ? source.VERCEL_PROJECT_PRODUCTION_URL : source.VERCEL_URL;
+  return host ? `https://${host}` : "http://localhost:3000";
+}
+
+export function parseEnv(source: Source): Env {
+  const result = schema.safeParse({ ...source, APP_URL: appUrl(source) });
   if (!result.success) {
     throw new Error(`Invalid environment variables:\n${z.prettifyError(result.error)}`);
   }

@@ -1,13 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, JetBrains_Mono } from "next/font/google";
-import { env } from "@/env";
+import { appUrl } from "@/env";
 import "./globals.css";
 
 const sans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const mono = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(env().APP_URL),
+  metadataBase: new URL(appUrl()),
   title: { default: "Code-Space", template: "%s | Code-Space" },
   description: "Write code in the browser and run it in an isolated microVM.",
 };
