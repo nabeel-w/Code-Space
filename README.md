@@ -263,6 +263,8 @@ Connect the repository to a Vercel project, and add the values from `.env.exampl
 
 Run `pnpm db:migrate` yourself before you merge a new migration. Deployments do not do it.
 
+To count page views, open **Analytics** in the Vercel dashboard, select the project, choose **Enable**, and deploy again. Only the production deployment is counted. Queries are removed from addresses before they are sent, because they can hold the ID of saved code.
+
 ### Docker
 
 With Docker, one command starts the app and its own Postgres, and applies the migrations:

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 /** The date a policy last changed. Update it together with the text. */
-export const POLICY_DATE = "27 December 2026";
+export const POLICY_DATE = "30 December 2026";
 
 /** A page of plain text, such as a policy. */
 export function Prose({

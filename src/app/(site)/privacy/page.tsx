@@ -14,9 +14,9 @@ export default function PrivacyPage() {
     <Prose title="Privacy policy" updated={POLICY_DATE}>
       <p>
         Code-Space lets you write code in the browser and run it in a sandbox. It has no
-        advertising, no analytics and no tracking. Your data is not sold, and Code-Space does not
-        train AI models with it. If you use the coding agent, what you send it goes to OpenAI, as
-        described below.
+        advertising, and does not follow you across other sites. It counts page views without
+        cookies, as described below. Your data is not sold, and Code-Space does not train AI models
+        with it. If you use the coding agent, what you send it goes to OpenAI, as described below.
       </p>
 
       <h2>What is stored, and why</h2>
@@ -77,6 +77,19 @@ export default function PrivacyPage() {
         was used, when, and how much text it processed.
       </p>
 
+      <h2>Visit statistics</h2>
+      <p>
+        Vercel Web Analytics counts visits, to show which pages are used. For each page view it
+        records the time, the address of the page without anything after a question mark, the site
+        that you came from, your approximate location (such as the city), and your type of device,
+        browser and operating system. It sets no cookies and is not connected to your account.
+      </p>
+      <p>
+        To count visitors, Vercel derives a code from the request that your browser sends, and
+        discards it after 24 hours. Its{" "}
+        <a href="https://vercel.com/docs/analytics/privacy-policy">privacy page</a> has the details.
+      </p>
+
       <h2>On your device</h2>
       <p>
         One cookie keeps you signed in, and short-lived ones protect the sign-in with Google. Your
@@ -88,7 +101,7 @@ export default function PrivacyPage() {
       <ul>
         <li>
           <strong>Vercel</strong> hosts the site and the sandboxes, in Frankfurt, Germany. It keeps
-          short-lived logs of requests, which include IP addresses.
+          short-lived logs of requests, which include IP addresses, and the visit statistics.
         </li>
         <li>
           <strong>Neon</strong> hosts the database, in Frankfurt, Germany.
@@ -121,6 +134,10 @@ export default function PrivacyPage() {
           <strong>Records of runs:</strong> about a year, which is what your activity page shows.
         </li>
         <li>
+          <strong>Visit statistics:</strong> Vercel shows them for a month, and may keep them
+          longer. They do not say who you are.
+        </li>
+        <li>
           <strong>Sandboxes:</strong> deleted when a run ends, or at most 20 minutes after a
           terminal starts.
         </li>
@@ -140,7 +157,8 @@ export default function PrivacyPage() {
         You can see and change your data in your settings. You can also ask for a copy of it, or for
         it to be corrected or deleted, or object to how it is used. If you live in the European
         Union, you can complain to your data protection authority as well. The legal reasons for
-        processing are providing the service you signed up for, and keeping it secure.
+        processing are providing the service you signed up for, keeping it secure, and a legitimate
+        interest in knowing which pages are used.
       </p>
 
       <h2>Children</h2>
