@@ -4,6 +4,14 @@ Notable changes to this project are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+
+- Page views are counted with Vercel Web Analytics, on the production site only. It sets no cookies, and the query part of an address is never sent
+
+### Changed
+
+- The privacy policy describes the visit statistics
+
 ## [2.1.0] - 2026-12-27
 
 A coding agent in the workspace. To upgrade your own copy, run `pnpm db:migrate` before you deploy. The agent stays hidden until you [set it up](https://github.com/nabeel-w/Code-Space#coding-agent-setup).
